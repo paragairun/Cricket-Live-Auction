@@ -120,6 +120,28 @@ npm run dev
 
 ---
 
+## Windows Installation (NSSM Services)
+
+For a Windows PC, the repository includes a PowerShell installer that prepares both applications and registers them as Windows services using the bundled NSSM executable.
+
+1. Install Git, or download and extract this repository.
+2. Open **PowerShell as Administrator** in the project root (the folder containing `install-windows.ps1`).
+3. Run:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope Process Bypass
+   .\install-windows.ps1
+   ```
+
+The installer checks for Python 3.10+ and Node.js 18+. If either is missing and `winget` is available, it offers to install the required runtime. It then creates the backend virtual environment, installs Python and npm dependencies, builds the frontend, and configures these automatic-start services:
+
+- `auction-backend` — FastAPI on `http://localhost:8000`
+- `auction-frontend` — Next.js on `http://localhost:3000`
+
+NSSM is already included under `backend/nssm`; there is no separate NSSM download. On first install, the script creates `backend/.env` with a generated local signing key and a local SQLite database. Existing `backend/.env` files are preserved. If either service already exists, the installer asks before replacing its service configuration; it does not delete the database or uploaded files.
+
+After installation, open [http://localhost:3000](http://localhost:3000). The installer also checks the backend health endpoint. Logs are written to `backend/backend.log`, `backend/backend-error.log`, `frontend/frontend.log`, and `frontend/frontend-error.log`. Back up `backend/auction.db` and `backend/uploads`.
+
 ## Configuration
 
 ### Environment Variables
