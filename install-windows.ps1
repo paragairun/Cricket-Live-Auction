@@ -78,7 +78,10 @@ Invoke-Checked $venvPython @("-m", "pip", "install", "--upgrade", "pip") $Backen
 Invoke-Checked $venvPython @("-m", "pip", "install", "-r", "requirements.txt") $BackendDir
 $backendEnv = Join-Path $BackendDir ".env"
 if (-not (Test-Path $backendEnv)) {
-    $secret = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
+    $randomBytes = New-Object byte[] 32
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($randomBytes) } finally { $rng.Dispose() }
+    $secret = -join ($randomBytes | ForEach-Object { $_.ToString("x2") })
     @(
         "ENVIRONMENT=local"
         "SECRET_KEY=$secret"
