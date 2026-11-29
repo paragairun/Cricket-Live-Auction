@@ -133,7 +133,7 @@ For a Windows PC, the repository includes a PowerShell installer that prepares b
    .\install-windows.ps1
    ```
 
-The installer checks for Python 3.10+ and Node.js 18+. If either is missing and `winget` is available, it offers to install the required runtime. It then creates the backend virtual environment, installs Python and npm dependencies, builds the frontend, and configures these automatic-start services:
+The installer checks for Python 3.10+ and Node.js 18+. If either is missing and `winget` is available, the script attempts to install the required runtime. It then creates the backend virtual environment, installs Python and npm dependencies, builds the frontend, and configures these automatic-start services:
 
 - `auction-backend` — FastAPI on `http://localhost:8000`
 - `auction-frontend` — Next.js on `http://localhost:3000`
