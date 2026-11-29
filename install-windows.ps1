@@ -97,8 +97,8 @@ if (-not (Test-Path $backendEnv)) {
 New-Item -ItemType Directory -Force -Path (Join-Path $BackendDir "uploads") | Out-Null
 
 Write-Step "Installing frontend dependencies and building the app"
-$env:NEXT_PUBLIC_API_URL = "http://localhost:$BackendPort/api"
-$env:NEXT_PUBLIC_WS_URL = "ws://localhost:$BackendPort/api/auction/ws"
+$env:NEXT_PUBLIC_API_URL = "http://127.0.0.1:$BackendPort/api"
+$env:NEXT_PUBLIC_WS_URL = "ws://127.0.0.1:$BackendPort/api/auction/ws"
 $npm = (Get-Command npm.cmd).Source
 Invoke-Checked $npm @("ci") $FrontendDir
 Invoke-Checked $npm @("run", "build") $FrontendDir
