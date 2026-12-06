@@ -238,6 +238,50 @@ async def _squad_size(db: AsyncSession, event_id: int, team_id: int) -> int:
         player_ids.add(captain_id)
     return len(player_ids)
 
+async def _minimum_auction_base_price(db: AsyncSession, event_id: int, fallback: int) -> int:
+    """Match the auctioneer's minimum reserve price, excluding assigned captains."""
+    captain_ids = await _captain_player_ids(db, event_id)
+    query = (
+        select(AuctionPlayer.base_price, PlayerCategory.base_price)
+        .outerjoin(PlayerCategory, AuctionPlayer.category_id == PlayerCategory.id)
+        .where(AuctionPlayer.event_id == event_id)
+    )
+    if captain_ids:
+        query = query.where(AuctionPlayer.player_id.not_in(captain_ids))
+    result = await db.execute(query)
+    prices = [
+        category_price if category_price is not None and category_price > 0 else player_price
+        for player_price, category_price in result.all()
+    ]
+    return min((price for price in prices if price > 0), default=max(1, fallback))
+
+
+async def _team_bid_context(
+    db: AsyncSession, event: AuctionEvent, team: Team
+) -> tuple[int, int, int, int]:
+    """Return (roster size, paid-player count, adjusted spend, reserve base price).
+
+    Captains occupy roster slots but are not paid auction purchases. Legacy
+    captain roster rows are also excluded from spend, matching the auction UI.
+    """
+    roster_size = await _squad_size(db, event.id, team.id)
+    paid_player_count = max(0, roster_size - (1 if team.captain_id is not None else 0))
+    captain_price = 0
+    if team.captain_id is not None:
+        result = await db.execute(
+            select(TeamPlayer.sold_price).where(
+                TeamPlayer.event_id == event.id,
+                TeamPlayer.team_id == team.id,
+                TeamPlayer.player_id == team.captain_id,
+            )
+        )
+        captain_price = result.scalar_one_or_none() or 0
+    adjusted_spend = team.spent - captain_price
+    reserve_base_price = await _minimum_auction_base_price(
+        db, event.id, event.player_base_price
+    )
+    return roster_size, paid_player_count, adjusted_spend, reserve_base_price
+
 
 # ── State ─────────────────────────────────────────────────────────────────────
 
@@ -1034,7 +1078,9 @@ async def place_bid(
 
     base_price = await _effective_base_price(ap, db)
     slabs = await _load_slabs(db, event_id)
-    squad_size = await _squad_size(db, event_id, team_id)
+    squad_size, paid_squad_size, adjusted_spent, reserve_base_price = (
+        await _team_bid_context(db, event, team)
+    )
 
     error = bid_rules.validate_bid(
         amount=amount,
@@ -1043,11 +1089,13 @@ async def place_bid(
         base_price=base_price,
         slabs=slabs,
         team_budget=team.budget,
-        team_spent=team.spent,
+        team_spent=adjusted_spent,
         team_squad_size=squad_size,
         team_max_players=team.max_players,
         min_squad=event.team_min_players,
         event_base_price=event.player_base_price,
+        team_paid_squad_size=paid_squad_size,
+        reserve_base_price=reserve_base_price,
         allow_same_price=ap.current_bid_team_id is not None and amount == ap.current_bid,
     )
     if error:
