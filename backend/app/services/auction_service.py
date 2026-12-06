@@ -1256,6 +1256,38 @@ async def hammer_player(
     winning_team_id = ap.current_bid_team_id
 
     event = await _get_event(db, event_id)
+    if sold:
+        winning_team_result = await db.execute(
+            select(Team).where(
+                Team.id == winning_team_id,
+                Team.event_id == event_id,
+            )
+        )
+        winning_team = winning_team_result.scalar_one_or_none()
+        if winning_team is None:
+            raise AuctionError("The leading team is no longer in this event")
+
+        roster_size, paid_squad_size, adjusted_spent, reserve_base_price = (
+            await _team_bid_context(db, event, winning_team)
+        )
+        remaining = winning_team.budget - adjusted_spent
+        reserve = bid_rules.reserved_budget(
+            event.team_min_players, paid_squad_size, reserve_base_price
+        )
+        max_bid = max(0, remaining - reserve)
+        if roster_size >= winning_team.max_players or sale_price > max_bid:
+            # Stop the expired timer from retrying the same invalid sale. Roll
+            # back the pending hammer command first so a corrected retry can
+            # be processed with a fresh idempotency key.
+            await db.rollback()
+            event = await _get_event(db, event_id)
+            event.deadline_at = None
+            await db.commit()
+            raise AuctionError(
+                f"Sale blocked: {winning_team.name}'s maximum affordable bid is "
+                f"{max_bid} after reserving {reserve} for the minimum squad"
+            )
+
     holder = await rtm_service.rights_holder_for(db, event, ap, winning_team_id)
     if holder is not None:
         return await _open_rtm(
@@ -1640,7 +1672,7 @@ async def correct_current_bid(
             raise AuctionError("The leading team is no longer in this event")
 
         event = await _get_event(db, event_id)
-        roster_size, paid_squad_size, adjusted_spent, reserve_base_price = (
+        _roster_size, paid_squad_size, adjusted_spent, reserve_base_price = (
             await _team_bid_context(db, event, team)
         )
         remaining = team.budget - adjusted_spent
