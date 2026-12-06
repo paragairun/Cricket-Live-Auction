@@ -2,7 +2,7 @@
 function parseUtcTimestamp(value: string): Date {
   // SQLite may serialize a DateTime(timezone=True) value without its UTC
   // suffix. The API normalizes this, but treat legacy naive values as UTC too.
-  const hasOffset = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(value);
+  const hasOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
   return new Date(hasOffset ? value : value + "Z");
 }
 function partsAt(date: Date, timeZone: string) {
