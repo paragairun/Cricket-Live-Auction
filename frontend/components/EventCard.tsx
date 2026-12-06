@@ -170,7 +170,7 @@ export default function EventCard({ event }: { event: EventCard }) {
             <span>
               {formatInTimeZone(event.scheduled_at, event.timezone || "Asia/Kolkata", {
                 weekday: "short", day: "numeric", month: "short",
-                hour: "2-digit", minute: "2-digit",
+                hour: "2-digit", minute: "2-digit", timeZoneName: "short",
               })}
             </span>
           </div>
