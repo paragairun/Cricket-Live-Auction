@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import api from "@/lib/api";
 import UserSearchInvite from "@/components/UserSearchInvite";
-import { formatInTimeZone, fromDateTimeLocalInTimeZone, toDateTimeLocalInTimeZone } from "@/lib/timezone";
+import { fromDateTimeLocalInTimeZone, toDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 interface AuctionEvent {
   id: number;
@@ -140,10 +140,7 @@ export default function AdminEventDetailPage() {
             />
             {scheduledAt && (
               <p className="text-xs text-amber-400/80 mb-3">
-                📅 {formatInTimeZone(fromDateTimeLocalInTimeZone(scheduledAt, timezone), timezone, {
-                  weekday: "long", day: "numeric", month: "long",
-                  year: "numeric", hour: "2-digit", minute: "2-digit",
-                })}
+                📅 {scheduledAt.replace("T", " ")} ({timezone})
               </p>
             )}
             {!isCompleted && (
