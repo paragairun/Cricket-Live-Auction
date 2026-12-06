@@ -1629,11 +1629,29 @@ async def correct_current_bid(
     previous = ap.current_bid
 
     if ap.current_bid_team_id is not None:
-        team_result = await db.execute(select(Team).where(Team.id == ap.current_bid_team_id))
+        team_result = await db.execute(
+            select(Team).where(
+                Team.id == ap.current_bid_team_id,
+                Team.event_id == event_id,
+            )
+        )
         team = team_result.scalar_one_or_none()
-        if team and (team.budget - team.spent) < new_amount:
+        if team is None:
+            raise AuctionError("The leading team is no longer in this event")
+
+        event = await _get_event(db, event_id)
+        roster_size, paid_squad_size, adjusted_spent, reserve_base_price = (
+            await _team_bid_context(db, event, team)
+        )
+        remaining = team.budget - adjusted_spent
+        reserve = bid_rules.reserved_budget(
+            event.team_min_players, paid_squad_size, reserve_base_price
+        )
+        max_bid = max(0, remaining - reserve)
+        if new_amount > max_bid:
             raise AuctionError(
-                f"{team.name} does not have enough purse ({team.budget - team.spent})"
+                f"{team.name}'s maximum affordable bid is {max_bid} "
+                f"after reserving {reserve} for the minimum squad"
             )
 
         latest_result = await db.execute(
