@@ -11,6 +11,14 @@ describe("event time zone conversion", () => {
       .toBe("2026-12-06T04:30:00.000Z");
   });
 
+  it("treats legacy SQLite timestamps without an offset as UTC", () => {
+    expect(toDateTimeLocalInTimeZone("2026-12-06T04:30:00", "Asia/Kolkata"))
+      .toBe("2026-12-06T10:00");
+    expect(formatInTimeZone("2026-12-06T04:30:00", "Asia/Kolkata", {
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    })).toContain("10:00");
+  });
+
   it("supports non-hour offsets such as Nepal's UTC+05:45", () => {
     expect(fromDateTimeLocalInTimeZone("2026-12-06T10:00", "Asia/Kathmandu"))
       .toBe("2026-12-06T04:15:00.000Z");
