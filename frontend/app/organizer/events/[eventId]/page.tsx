@@ -6,6 +6,7 @@ import api, { describeError } from "@/lib/api";
 import { derivePublishState, isDraftState } from "@/lib/eventStatus";
 import UserSearchInvite from "@/components/UserSearchInvite";
 import EventProfileEditor from "@/components/EventProfileEditor";
+import { formatInTimeZone, fromDateTimeLocalInTimeZone, toDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 /** A roster player plus their state in this event. New in 2.0.0. */
 interface EventPlayer {
@@ -45,6 +46,7 @@ interface EventDetail {
   status: string;
   auctioneer_id: number | null;
   scheduled_at: string | null;
+  timezone: string;
   team_budget: number;
   team_max_players: number;
   player_base_price: number;
@@ -522,13 +524,6 @@ function TeamsTab({
 
 // ─── Players Tab ──────────────────────────────────────────────────────────────
 
-function toLocalDatetimeValue(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 function PlayersTab({
   eventId,
@@ -1297,7 +1292,7 @@ export default function OrganizerEventDetailPage() {
     if (evRes) {
       setEvent(evRes.data);
       setLoadError(null);
-      setScheduleInput(toLocalDatetimeValue(evRes.data.scheduled_at));
+      setScheduleInput(toDateTimeLocalInTimeZone(evRes.data.scheduled_at, evRes.data.timezone || "Asia/Kolkata"));
       setSettingsForm({
         budget: evRes.data.team_budget?.toString() || "100000",
         max_players: evRes.data.team_max_players?.toString() || "15",
@@ -1443,7 +1438,7 @@ export default function OrganizerEventDetailPage() {
     setSavingSettings(true);
     try {
       const payload = {
-        scheduled_at: scheduleInput ? new Date(scheduleInput).toISOString() : null,
+        scheduled_at: scheduleInput ? fromDateTimeLocalInTimeZone(scheduleInput, event?.timezone || "Asia/Kolkata") : null,
         team_budget: parseInt(settingsForm.budget),
         team_max_players: parseInt(settingsForm.max_players),
         team_min_players: parseInt(settingsForm.min_players) || 0,
@@ -1650,7 +1645,7 @@ export default function OrganizerEventDetailPage() {
               <p className="text-[11px] uppercase tracking-wide text-gray-500">Auction date</p>
               <p className="text-xs text-gray-300">
                 {event?.scheduled_at
-                  ? new Date(event.scheduled_at).toLocaleString("en-IN", {
+                  ? formatInTimeZone(event.scheduled_at, event.timezone || "Asia/Kolkata", {
                       weekday: "short",
                       day: "numeric",
                       month: "short",
@@ -2009,7 +2004,7 @@ export default function OrganizerEventDetailPage() {
                     <div>
                       <label className="label text-gray-300 mb-1 block">Auction Schedule</label>
                       <p className="text-xs text-gray-500 mb-3">
-                        Set or adjust the auction date and time. This will be visible to all participants.
+                        Set or adjust the auction date and time in {event?.timezone || "Asia/Kolkata"}. This will be visible to all participants.
                       </p>
                       <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
                         <input
