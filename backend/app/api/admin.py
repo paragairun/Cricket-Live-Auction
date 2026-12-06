@@ -14,7 +14,7 @@ Changed from 1.x:
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr, field_validator
@@ -81,7 +81,7 @@ async def get_admin_settings(
     current_user: User = AdminUser,
     db: AsyncSession = Depends(get_db),
 ):
-    return {"default_timezone": await _default_timezone(db)}
+    return {"default_timezone": await _default_timezone(db), "available_timezones": sorted(available_timezones())}
 
 
 @router.patch("/settings/timezone")
