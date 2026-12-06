@@ -34,7 +34,7 @@ export function toDateTimeLocalInTimeZone(
 
 /** Interpret the wall-clock value in the selected IANA zone, not the browser zone. */
 export function fromDateTimeLocalInTimeZone(value: string, timeZone: string): string {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if (!match) throw new Error("Enter a valid date and time");
   const [, ys, mos, ds, hs, mins] = match;
   const target = Date.UTC(Number(ys), Number(mos) - 1, Number(ds), Number(hs), Number(mins));
