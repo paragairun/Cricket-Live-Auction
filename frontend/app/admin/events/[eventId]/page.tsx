@@ -73,8 +73,8 @@ export default function AdminEventDetailPage() {
       });
       setEvent(data);
       flash("ok", "Schedule saved.");
-    } catch {
-      flash("err", "Failed to save schedule.");
+    } catch (err: unknown) {
+      flash("err", err instanceof Error ? err.message : "Failed to save schedule.");
     } finally {
       setScheduleSaving(false);
     }
