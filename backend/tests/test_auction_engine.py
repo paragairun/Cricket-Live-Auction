@@ -225,6 +225,53 @@ async def test_assigned_captain_does_not_reduce_minimum_auction_purse_reserve(
     assert bid.amount == 70000
 
 
+async def test_hammer_refuses_a_stored_bid_above_team_maximum(
+    make_event, make_team, register_player
+):
+    event, *_ = await make_event(
+        status=AuctionStatus.active,
+        team_budget=100000,
+        team_min_players=7,
+        player_base_price=1000,
+    )
+    captain, _captain_ap = await register_player(
+        event, name="Assigned captain", base_price=900000
+    )
+    team = await make_team(
+        event, name="Captain's team", budget=100000, captain_id=captain.id
+    )
+    _player, ap = await register_player(event, name="Auction player", base_price=5000)
+    await _activate(event, ap)
+
+    # Simulate an invalid/stale top bid already present in storage. The
+    # hammer must not award the player even if it did not come through the
+    # normal place_bid API.
+    async with AsyncSessionLocal() as session:
+        row = await session.get(AuctionPlayer, ap.id)
+        row.current_bid = 75000  # max affordable is 100000 - (6 x 5000) = 70000
+        row.current_bid_team_id = team.id
+        await session.commit()
+
+    async with AsyncSessionLocal() as session:
+        with pytest.raises(AuctionError, match="Sale blocked"):
+            await auction_service.hammer_player(event.id, ap.id, session)
+
+    async with AsyncSessionLocal() as session:
+        stored = await session.get(AuctionPlayer, ap.id)
+        team_row = await session.get(Team, team.id)
+        sales = (
+            await session.execute(
+                select(TeamPlayer).where(
+                    TeamPlayer.event_id == event.id,
+                    TeamPlayer.player_id == ap.player_id,
+                )
+            )
+        ).scalars().all()
+    assert stored.status == PlayerAuctionStatus.active
+    assert team_row.spent == 0
+    assert sales == []
+
+
 async def test_minimum_squad_budget_is_reserved(
     make_event, make_team, register_player, make_slab
 ):
