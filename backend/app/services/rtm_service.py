@@ -78,10 +78,9 @@ async def rights_holder_for(
     if event.rtm_cards_per_team and holder.rtm_cards_used >= event.rtm_cards_per_team:
         return None
 
-    if holder.budget - holder.spent < ap.current_bid:
-        return None
-
-    if len(holder.players or []) >= holder.max_players:
+    try:
+        await validate_match(db, event, ap)
+    except RtmError:
         return None
 
     return holder
@@ -185,11 +184,6 @@ async def validate_match(
         raise RtmError("The rights-holding team is no longer in this event")
 
     amount = ap.rtm_top_amount or ap.current_bid
-    remaining = holder.budget - holder.spent
-    if amount > remaining:
-        raise RtmError(
-            f"{holder.name} cannot match {amount} — only {remaining} left"
-        )
 
     from app.services.auction_service import _team_bid_context
 
