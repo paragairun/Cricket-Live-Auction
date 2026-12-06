@@ -38,6 +38,7 @@ export default function AdminSettingsPage() {
   const router = useRouter();
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [savedTimezone, setSavedTimezone] = useState("Asia/Kolkata");
+  const [availableTimezones, setAvailableTimezones] = useState<string[]>(TIMEZONES.map(([value]) => value));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -48,6 +49,9 @@ export default function AdminSettingsPage() {
         const value = data.default_timezone || "Asia/Kolkata";
         setTimezone(value);
         setSavedTimezone(value);
+        if (Array.isArray(data.available_timezones) && data.available_timezones.length) {
+          setAvailableTimezones(data.available_timezones);
+        }
       })
       .catch(() => router.push("/auth/login"))
       .finally(() => setLoading(false));
@@ -69,9 +73,7 @@ export default function AdminSettingsPage() {
     }
   };
 
-  const options = TIMEZONES.some(([value]) => value === timezone)
-    ? TIMEZONES
-    : [[timezone, timezone] as const, ...TIMEZONES];
+  const options = Array.from(new Set([timezone, ...availableTimezones])).sort();
 
   return (
     <div className="min-h-screen bg-gray-950 p-8">
@@ -95,9 +97,10 @@ export default function AdminSettingsPage() {
             onChange={(e) => setTimezone(e.target.value)}
             disabled={loading || saving}
           >
-            {options.map(([value, label]) => (
-              <option key={value} value={value}>{label} — {value}</option>
-            ))}
+            {options.map((value) => {
+              const known = TIMEZONES.find(([zone]) => zone === value);
+              return <option key={value} value={value}>{known ? `${known[1]} — ${value}` : value}</option>;
+            })}
           </select>
 
           <p className="text-xs text-gray-500 mb-5">
