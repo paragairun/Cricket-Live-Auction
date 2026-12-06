@@ -62,6 +62,7 @@ class AuctionEventOut(BaseModel):
     status: AuctionStatus
     allowed_domains: list[str]
     scheduled_at: Optional[datetime]
+    timezone: str = "Asia/Kolkata"
     team_budget: int
     team_max_players: int
     team_min_players: int
