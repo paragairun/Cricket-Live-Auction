@@ -194,6 +194,37 @@ async def test_bid_cannot_exceed_remaining_purse(
             await auction_service.place_bid(event.id, team.id, 25000, session)
 
 
+async def test_assigned_captain_does_not_reduce_minimum_auction_purse_reserve(
+    make_event, make_team, register_player, make_slab
+):
+    event, *_ = await make_event(
+        status=AuctionStatus.active,
+        team_budget=100000,
+        team_min_players=7,
+        player_base_price=1000,
+    )
+    await make_slab(event, min_value=0, max_value=0, increment=1000)
+    captain, _captain_ap = await register_player(
+        event, name="Assigned captain", base_price=900000
+    )
+    team = await make_team(
+        event, name="Captain's team", budget=100000, captain_id=captain.id
+    )
+    _player, ap = await register_player(event, name="Auction player", base_price=5000)
+    await _activate(event, ap)
+
+    # The captain occupies a roster slot, but does not count as a paid
+    # auction player. Six more minimum-squad slots must remain reserved at
+    # the cheapest eligible auction player's base price (₹5,000 each).
+    async with AsyncSessionLocal() as session:
+        with pytest.raises(AuctionError, match="minimum squad"):
+            await auction_service.place_bid(event.id, team.id, 75000, session)
+
+    async with AsyncSessionLocal() as session:
+        bid = await auction_service.place_bid(event.id, team.id, 70000, session)
+    assert bid.amount == 70000
+
+
 async def test_minimum_squad_budget_is_reserved(
     make_event, make_team, register_player, make_slab
 ):
