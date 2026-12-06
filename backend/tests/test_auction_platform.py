@@ -582,10 +582,10 @@ async def test_admin_default_timezone_applies_to_existing_and_new_events(
     assert changed.json()["default_timezone"] == "Asia/Dubai"
 
     async with AsyncSessionLocal() as session:
-        await session.refresh(first)
-        await session.refresh(second)
-        assert first.timezone == "Asia/Dubai"
-        assert second.timezone == "Asia/Dubai"
+        first_saved = await session.get(AuctionEvent, first.id)
+        second_saved = await session.get(AuctionEvent, second.id)
+        assert first_saved.timezone == "Asia/Dubai"
+        assert second_saved.timezone == "Asia/Dubai"
 
     created = await client.post(
         "/api/admin/events",
