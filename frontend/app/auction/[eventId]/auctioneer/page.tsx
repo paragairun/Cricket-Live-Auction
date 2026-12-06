@@ -755,7 +755,7 @@ export default function AuctioneerPage() {
     if (!displayActiveAP) return;
     const isOpening = !displayActiveAP.current_bid_team_id;
     if (selectedTeamId == null && isOpening) {
-      setActionError("Select a team before increasing the bid.");
+      setActionError("No team can afford the opening bid for this player.");
       return;
     }
     const activeBase = getEffectiveBasePrice(displayActiveAP);
