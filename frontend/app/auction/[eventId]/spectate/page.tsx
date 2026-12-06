@@ -688,7 +688,7 @@ export default function SpectatePage() {
                 <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 mt-8">
                   <p className="text-sm text-gray-400 uppercase tracking-widest font-semibold mb-2">Event Schedule</p>
                   <p className="text-xl font-medium text-amber-400">
-                    {new Date(eventMeta.scheduled_at).toLocaleString("en-IN", {
+                    {formatInTimeZone(eventMeta.scheduled_at, eventMeta.timezone, {
                       weekday: "long",
                       day: "numeric",
                       month: "long",
@@ -696,7 +696,7 @@ export default function SpectatePage() {
                     })}
                   </p>
                   <p className="text-3xl font-bold text-white mt-1">
-                    {new Date(eventMeta.scheduled_at).toLocaleString("en-IN", {
+                    {formatInTimeZone(eventMeta.scheduled_at, eventMeta.timezone, {
                       hour: "2-digit",
                       minute: "2-digit",
                     })}
