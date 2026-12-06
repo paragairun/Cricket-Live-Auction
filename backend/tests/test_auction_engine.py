@@ -244,15 +244,16 @@ async def test_minimum_squad_budget_is_reserved(
     _p, ap = await register_player(event, base_price=10000)
     await _activate(event, ap)
 
-    # 5 min squad, 0 bought, this player fills one -> must reserve 4 * 1000.
+    # 5 min squad, 0 bought, this player fills one -> reserve four
+    # more eligible auction players at their ₹10,000 base price.
     async with AsyncSessionLocal() as session:
         with pytest.raises(AuctionError, match="minimum squad"):
-            await auction_service.place_bid(event.id, team.id, 99000, session)
+            await auction_service.place_bid(event.id, team.id, 61000, session)
 
-    # Just under the reserve is fine.
+    # Exactly the affordable maximum after the reserve is legal.
     async with AsyncSessionLocal() as session:
-        bid = await auction_service.place_bid(event.id, team.id, 96000, session)
-    assert bid.amount == 96000
+        bid = await auction_service.place_bid(event.id, team.id, 60000, session)
+    assert bid.amount == 60000
 
 
 async def test_team_cannot_outbid_itself(
