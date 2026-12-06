@@ -5,6 +5,7 @@ asyncpg>=0.30.0
 alembic==1.13.1
 pydantic[email]>=2.9.0
 pydantic-settings>=2.5.0
+tzdata>=2024.1  # IANA database for zoneinfo on minimal container images
 python-jose[cryptography]==3.3.0
 bcrypt>=4.2.0  # used directly; passlib dropped in 2.0.0 (incompatible with bcrypt 4.1+)
 python-multipart==0.0.9
