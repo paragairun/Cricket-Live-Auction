@@ -598,7 +598,7 @@ async def test_admin_default_timezone_applies_to_existing_and_new_events(
     )
     assert created.status_code == 201, created.text
     assert created.json()["timezone"] == "Asia/Dubai"
-    assert created.json()["scheduled_at"].endswith("+00:00")
+    assert created.json()["scheduled_at"].endswith(("Z", "+00:00"))
 
 
 async def test_admin_rejects_invalid_default_timezone(client, make_event, auth_headers):
