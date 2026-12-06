@@ -566,8 +566,12 @@ async def test_admin_default_timezone_applies_to_existing_and_new_events(
     client, make_event, auth_headers
 ):
     first, admin, *_ = await make_event(name="Existing event")
-    second, *_ = await make_event(name="Another event")
     headers = auth_headers(admin)
+    second_response = await client.post(
+        "/api/admin/events", json={"name": "Another event"}, headers=headers
+    )
+    assert second_response.status_code == 201, second_response.text
+    second_id = second_response.json()["id"]
 
     current = await client.get("/api/admin/settings", headers=headers)
     assert current.status_code == 200
@@ -583,7 +587,7 @@ async def test_admin_default_timezone_applies_to_existing_and_new_events(
 
     async with AsyncSessionLocal() as session:
         first_saved = await session.get(AuctionEvent, first.id)
-        second_saved = await session.get(AuctionEvent, second.id)
+        second_saved = await session.get(AuctionEvent, second_id)
         assert first_saved.timezone == "Asia/Dubai"
         assert second_saved.timezone == "Asia/Dubai"
 
