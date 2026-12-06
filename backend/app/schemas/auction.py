@@ -10,10 +10,10 @@ Changed from 1.x:
     matters with two operator consoles on one auction.
   - Player schemas moved to schemas/player.py — players are no longer users.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_serializer
 
 from app.models.auction import AuctionMode, AuctionStatus, PlayerAuctionStatus, RtmStage
 
@@ -62,6 +62,7 @@ class AuctionEventOut(BaseModel):
     status: AuctionStatus
     allowed_domains: list[str]
     scheduled_at: Optional[datetime]
+    timezone: str = "Asia/Kolkata"
     team_budget: int
     team_max_players: int
     team_min_players: int
@@ -81,6 +82,14 @@ class AuctionEventOut(BaseModel):
     event_details: dict = Field(default_factory=dict)
     created_at: datetime
     
+
+    @field_serializer("scheduled_at")
+    def serialize_scheduled_at(self, value: Optional[datetime]):
+        # SQLite drops tzinfo for DateTime(timezone=True); these values are
+        # stored as UTC, so restore the UTC marker before returning JSON.
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
 
     model_config = {"from_attributes": True}
 

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { formatInTimeZone } from "@/lib/timezone";
 
 interface EventCard {
   id: number;
@@ -12,6 +13,7 @@ interface EventCard {
   player_count: number;
   allowed_domains: string[];
   scheduled_at?: string | null;
+  timezone?: string;
   created_at: string;
   my_roles?: string[];
   viewer_count?: number;
@@ -166,9 +168,9 @@ export default function EventCard({ event }: { event: EventCard }) {
           <div className="flex items-center justify-center gap-1.5 text-xs text-amber-400/90 mb-3">
             <span>📅</span>
             <span>
-              {new Date(event.scheduled_at).toLocaleString("en-IN", {
+              {formatInTimeZone(event.scheduled_at, event.timezone || "Asia/Kolkata", {
                 weekday: "short", day: "numeric", month: "short",
-                hour: "2-digit", minute: "2-digit",
+                hour: "2-digit", minute: "2-digit", timeZoneName: "short",
               })}
             </span>
           </div>

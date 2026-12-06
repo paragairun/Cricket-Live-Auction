@@ -11,11 +11,11 @@ Visibility:
   draft                              -> the event's admin and organizer only
   ready / active / paused / completed -> any authenticated user
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, field_serializer
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,10 +37,18 @@ class EventCardOut(BaseModel):
     player_count: int
     auctioneer_id: Optional[int]
     scheduled_at: Optional[datetime]
+    timezone: str = "Asia/Kolkata"
     created_at: datetime
     my_roles: list[str] = []
     viewer_count: Optional[int] = None
     logo: Optional[str] = None
+
+    @field_serializer("scheduled_at")
+    def serialize_scheduled_at(self, value: Optional[datetime]):
+        # SQLite returns timezone-aware columns as naive UTC datetimes.
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
 
 
 def _can_see_draft(event: AuctionEvent, user: User) -> bool:
@@ -167,6 +175,7 @@ async def _to_card(event: AuctionEvent, user: User, db: AsyncSession) -> EventCa
         player_count=len(players),
         auctioneer_id=event.auctioneer_id,
         scheduled_at=event.scheduled_at,
+        timezone=event.timezone,
         created_at=event.created_at,
         my_roles=my_roles,
         viewer_count=viewer_count,

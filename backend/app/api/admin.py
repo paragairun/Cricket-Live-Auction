@@ -14,6 +14,7 @@ Changed from 1.x:
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr, field_validator
@@ -41,6 +42,7 @@ from app.models.user import (
     User,
 )
 from app.models.auth_token import AuthToken
+from app.models.app_setting import AppSetting
 from app.schemas.auction import AuctionEventCreate, AuctionEventOut, AuctionEventUpdate
 from app.schemas.user import AssignRolePayload, UserOut
 from app.core.deps import require_role
@@ -48,11 +50,59 @@ from app.core.deps import require_role
 logger = logging.getLogger(__name__)
 
 INVITE_TTL_SECONDS = 60 * 60 * 24 * 7
+DEFAULT_TIMEZONE = "Asia/Kolkata"
+
+
+class TimezoneUpdate(BaseModel):
+    timezone: str
+
+    @field_validator("timezone")
+    @classmethod
+    def validate_timezone(cls, value: str) -> str:
+        value = value.strip()
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError("Select a valid IANA time zone")
+        return value
+
+
+async def _default_timezone(db: AsyncSession) -> str:
+    setting = await db.get(AppSetting, "default_timezone")
+    return setting.value if setting else DEFAULT_TIMEZONE
+
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 AdminUser = Depends(require_role(ROLE_ADMIN))
 
+@router.get("/settings")
+async def get_admin_settings(
+    current_user: User = AdminUser,
+    db: AsyncSession = Depends(get_db),
+):
+    return {"default_timezone": await _default_timezone(db), "available_timezones": sorted(available_timezones())}
+
+
+@router.patch("/settings/timezone")
+async def update_default_timezone(
+    payload: TimezoneUpdate,
+    current_user: User = AdminUser,
+    db: AsyncSession = Depends(get_db),
+):
+    setting = await db.get(AppSetting, "default_timezone")
+    if setting is None:
+        setting = AppSetting(key="default_timezone", value=payload.timezone)
+        db.add(setting)
+    else:
+        setting.value = payload.timezone
+
+    # Keep all events on the selected display/input zone without changing
+    # their stored absolute timestamps.
+    from sqlalchemy import update
+    await db.execute(update(AuctionEvent).values(timezone=payload.timezone))
+    await db.commit()
+    return {"default_timezone": payload.timezone}
 
 class InvitePayload(BaseModel):
     email: EmailStr
@@ -93,6 +143,7 @@ async def create_event(
         admin_id=current_user.id,
         allowed_domains=payload.allowed_domains,
         scheduled_at=payload.scheduled_at,
+        timezone=await _default_timezone(db),
         event_details=payload.event_details,
     )
     db.add(event)

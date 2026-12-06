@@ -343,7 +343,12 @@ async def get_auction_state(event_id: int, db: AsyncSession) -> dict:
         "type": "auction_state",
         "event_id": event_id,
         "status": event.status,
-        "scheduled_at": event.scheduled_at.isoformat() if event.scheduled_at else None,
+        "scheduled_at": (
+            event.scheduled_at.replace(tzinfo=timezone.utc).isoformat()
+            if event.scheduled_at and event.scheduled_at.tzinfo is None
+            else event.scheduled_at.isoformat() if event.scheduled_at else None
+        ),
+        "timezone": event.timezone,
         "server_time": _now(),
         "deadline_epoch": deadline,
         "active_auction_player_id": int(active_player_id) if active_player_id else None,

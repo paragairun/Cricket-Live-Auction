@@ -559,3 +559,53 @@ async def test_practice_copy_isolated_and_starts_clean(
         assert (await session.execute(
             select(Bid).where(Bid.event_id == practice_id)
         )).scalars().all() == []
+
+
+
+async def test_admin_default_timezone_applies_to_existing_and_new_events(
+    client, make_event, auth_headers
+):
+    first, admin, *_ = await make_event(name="Existing event")
+    headers = auth_headers(admin)
+    second_response = await client.post(
+        "/api/admin/events", json={"name": "Another event"}, headers=headers
+    )
+    assert second_response.status_code == 201, second_response.text
+    second_id = second_response.json()["id"]
+
+    current = await client.get("/api/admin/settings", headers=headers)
+    assert current.status_code == 200
+    assert current.json()["default_timezone"] == "Asia/Kolkata"
+
+    changed = await client.patch(
+        "/api/admin/settings/timezone",
+        json={"timezone": "Asia/Dubai"},
+        headers=headers,
+    )
+    assert changed.status_code == 200
+    assert changed.json()["default_timezone"] == "Asia/Dubai"
+
+    async with AsyncSessionLocal() as session:
+        first_saved = await session.get(AuctionEvent, first.id)
+        second_saved = await session.get(AuctionEvent, second_id)
+        assert first_saved.timezone == "Asia/Dubai"
+        assert second_saved.timezone == "Asia/Dubai"
+
+    created = await client.post(
+        "/api/admin/events",
+        json={"name": "New event", "scheduled_at": "2026-12-20T10:00:00+00:00"},
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["timezone"] == "Asia/Dubai"
+    assert created.json()["scheduled_at"].endswith(("Z", "+00:00"))
+
+
+async def test_admin_rejects_invalid_default_timezone(client, make_event, auth_headers):
+    _event, admin, *_ = await make_event()
+    response = await client.patch(
+        "/api/admin/settings/timezone",
+        json={"timezone": "Not/A_Real_Zone"},
+        headers=auth_headers(admin),
+    )
+    assert response.status_code == 422

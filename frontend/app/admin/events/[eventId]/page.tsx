@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import api from "@/lib/api";
 import UserSearchInvite from "@/components/UserSearchInvite";
+import { fromDateTimeLocalInTimeZone, toDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 interface AuctionEvent {
   id: number;
@@ -12,14 +13,9 @@ interface AuctionEvent {
   organizer_id: number | null;
   allowed_domains: string[];
   scheduled_at: string | null;
+  timezone: string;
 }
 
-function toLocalDatetimeValue(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 const STATUS_COLOR: Record<string, string> = {
   draft: "bg-gray-700 text-gray-300",
@@ -35,6 +31,7 @@ export default function AdminEventDetailPage() {
   const [event, setEvent] = useState<AuctionEvent | null>(null);
   const [domains, setDomains] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
+  const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [saving, setSaving] = useState(false);
   const [scheduleSaving, setScheduleSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -43,7 +40,8 @@ export default function AdminEventDetailPage() {
     api.get(`/admin/events/${eid}`).then(({ data }) => {
       setEvent(data);
       setDomains(data.allowed_domains.join(", "));
-      setScheduledAt(toLocalDatetimeValue(data.scheduled_at));
+      setTimezone(data.timezone || "Asia/Kolkata");
+      setScheduledAt(toDateTimeLocalInTimeZone(data.scheduled_at, data.timezone || "Asia/Kolkata"));
     });
   }, [eid]);
 
@@ -71,12 +69,12 @@ export default function AdminEventDetailPage() {
     setScheduleSaving(true);
     try {
       const { data } = await api.patch(`/admin/events/${eid}`, {
-        scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
+        scheduled_at: scheduledAt ? fromDateTimeLocalInTimeZone(scheduledAt, timezone) : null,
       });
       setEvent(data);
       flash("ok", "Schedule saved.");
-    } catch {
-      flash("err", "Failed to save schedule.");
+    } catch (err: unknown) {
+      flash("err", err instanceof Error ? err.message : "Failed to save schedule.");
     } finally {
       setScheduleSaving(false);
     }
@@ -131,8 +129,7 @@ export default function AdminEventDetailPage() {
               Auction Schedule
             </h2>
             <p className="text-xs text-gray-600 mb-4">
-              Set the date and time when the live auction will take place.
-              This is shown on event cards so participants know when to join.
+              Set the date and time when the live auction will take place. All devices use the admin default time zone: {timezone}.
             </p>
             <input
               type="datetime-local"
@@ -143,10 +140,7 @@ export default function AdminEventDetailPage() {
             />
             {scheduledAt && (
               <p className="text-xs text-amber-400/80 mb-3">
-                📅 {new Date(scheduledAt).toLocaleString("en-IN", {
-                  weekday: "long", day: "numeric", month: "long",
-                  year: "numeric", hour: "2-digit", minute: "2-digit",
-                })}
+                📅 {scheduledAt.replace("T", " ")} ({timezone})
               </p>
             )}
             {!isCompleted && (

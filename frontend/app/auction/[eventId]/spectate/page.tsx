@@ -7,6 +7,7 @@ import api from "@/lib/api";
 import { useAuctionStore, remainingSeconds } from "@/store/auction";
 import { AuctionSocket } from "@/lib/ws";
 import brandLogo from "@/asset/Logo Png (3).png";
+import { formatInTimeZone } from "@/lib/timezone";
 
 interface CompletedSummary {
   highest_bid_player: { player_name: string; sold_price: number; team_name: string } | null;
@@ -51,7 +52,7 @@ export default function SpectatePage() {
   const [historySort, setHistorySort] = useState<"price-desc" | "price-asc" | "name">("price-desc");
   const [teamFilter, setTeamFilter] = useState<string>("all");
 
-  const [eventMeta, setEventMeta] = useState<{ name: string; description: string | null; scheduled_at: string | null; logo: string | null } | null>(null);
+  const [eventMeta, setEventMeta] = useState<{ name: string; description: string | null; scheduled_at: string | null; timezone: string; logo: string | null } | null>(null);
   const [lastShownAuctionPlayerId, setLastShownAuctionPlayerId] = useState<number | null>(null);
   const [completedSummary, setCompletedSummary] = useState<CompletedSummary | null>(null);
   const [viewerCount, setViewerCount] = useState<number>(0);
@@ -80,6 +81,7 @@ export default function SpectatePage() {
         name: eventRes.data.name,
         description: eventRes.data.description ?? null,
         scheduled_at: eventRes.data.scheduled_at ?? null,
+        timezone: eventRes.data.timezone || "Asia/Kolkata",
         logo: eventRes.data.logo ?? null,
       });
     }
@@ -412,12 +414,13 @@ export default function SpectatePage() {
                 {eventMeta.scheduled_at && store.status !== "completed" && (
                   <>
                     {" · "}
-                    {new Date(eventMeta.scheduled_at).toLocaleString("en-IN", {
+                    {formatInTimeZone(eventMeta.scheduled_at, eventMeta.timezone, {
                       weekday: "short",
                       day: "numeric",
                       month: "short",
                       hour: "2-digit",
                       minute: "2-digit",
+                      timeZoneName: "short",
                     })}
                   </>
                 )}
@@ -686,7 +689,7 @@ export default function SpectatePage() {
                 <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 mt-8">
                   <p className="text-sm text-gray-400 uppercase tracking-widest font-semibold mb-2">Event Schedule</p>
                   <p className="text-xl font-medium text-amber-400">
-                    {new Date(eventMeta.scheduled_at).toLocaleString("en-IN", {
+                    {formatInTimeZone(eventMeta.scheduled_at, eventMeta.timezone, {
                       weekday: "long",
                       day: "numeric",
                       month: "long",
@@ -694,7 +697,7 @@ export default function SpectatePage() {
                     })}
                   </p>
                   <p className="text-3xl font-bold text-white mt-1">
-                    {new Date(eventMeta.scheduled_at).toLocaleString("en-IN", {
+                    {formatInTimeZone(eventMeta.scheduled_at, eventMeta.timezone, {
                       hour: "2-digit",
                       minute: "2-digit",
                     })}

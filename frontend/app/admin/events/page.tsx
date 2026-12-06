@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
+import { formatInTimeZone, fromDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 interface Event {
   id: number;
@@ -11,18 +12,20 @@ interface Event {
   organizer_id: number | null;
   allowed_domains: string[];
   scheduled_at: string | null;
+  timezone: string;
   created_at: string;
 }
 
-function formatScheduled(iso: string | null | undefined) {
+function formatScheduled(iso: string | null | undefined, timeZone: string) {
   if (!iso) return null;
-  return new Date(iso).toLocaleString("en-IN", {
+  return formatInTimeZone(iso, timeZone, {
     weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZoneName: "short",
   });
 }
 
@@ -50,12 +53,14 @@ export default function AdminEventsPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: "", description: "", domains: "", scheduled_at: "" });
   const [error, setError] = useState("");
+  const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [deletingEventId, setDeletingEventId] = useState<number | null>(null);
 
   const fetchEvents = useCallback(async () => {
     try {
-      const { data } = await api.get("/admin/events");
+      const [{ data }, settings] = await Promise.all([api.get("/admin/events"), api.get("/admin/settings")]);
       setEvents(data);
+      setTimezone(settings.data.default_timezone || "Asia/Kolkata");
     } catch {
       router.push("/auth/login");
     } finally {
@@ -94,7 +99,7 @@ export default function AdminEventsPage() {
         name: form.name,
         description: form.description || null,
         allowed_domains: domains,
-        scheduled_at: form.scheduled_at ? new Date(form.scheduled_at).toISOString() : null,
+        scheduled_at: form.scheduled_at ? fromDateTimeLocalInTimeZone(form.scheduled_at, timezone) : null,
       });
       setEvents([data, ...events]);
       setForm({ name: "", description: "", domains: "", scheduled_at: "" });
@@ -115,9 +120,12 @@ export default function AdminEventsPage() {
             <a href="/dashboard" className="text-gray-500 hover:text-white text-sm">← Dashboard</a>
             <h1 className="text-2xl font-bold">Auction Events</h1>
           </div>
-          <button className="btn-primary" onClick={() => setShowForm((v) => !v)}>
+          <div className="flex items-center gap-2">
+            <button className="btn-secondary" onClick={() => router.push("/admin/settings")}>Settings</button>
+            <button className="btn-primary" onClick={() => setShowForm((v) => !v)}>
             {showForm ? "Cancel" : "+ New Event"}
-          </button>
+            </button>
+          </div>
         </div>
 
         {/* Create form */}
@@ -159,7 +167,7 @@ export default function AdminEventsPage() {
                     value={form.scheduled_at}
                     onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })}
                   />
-                  <p className="text-xs text-gray-600 mt-1">When the live auction will happen</p>
+                  <p className="text-xs text-gray-600 mt-1">When the live auction will happen ({timezone})</p>
                 </div>
 
                 <div>
@@ -206,7 +214,7 @@ export default function AdminEventsPage() {
         ) : (
           <div className="space-y-3">
             {events.map((event) => {
-              const scheduled = formatScheduled(event.scheduled_at);
+              const scheduled = formatScheduled(event.scheduled_at, event.timezone || timezone);
               return (
                 <div
                   key={event.id}

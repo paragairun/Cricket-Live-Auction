@@ -1,5 +1,6 @@
 from app.models.user import User
 from app.models.auth_token import AuthToken
+from app.models.app_setting import AppSetting
 from app.models.auction_command import AuctionCommand
 from app.models.auction import (
     AuctionAuditLog,
@@ -22,6 +23,7 @@ from app.models.auction import (
 __all__ = [
     "User",
     "AuthToken",
+    "AppSetting",
     "AuctionCommand",
     "Player",
     "AuctionEvent",
