@@ -1,4 +1,10 @@
 /** Time-zone-safe conversion for datetime-local inputs and event schedules. */
+function parseUtcTimestamp(value: string): Date {
+  // SQLite may serialize a DateTime(timezone=True) value without its UTC
+  // suffix. The API normalizes this, but treat legacy naive values as UTC too.
+  const hasOffset = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(value);
+  return new Date(hasOffset ? value : value + "Z");
+}
 function partsAt(date: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -19,7 +25,7 @@ export function formatInTimeZone(
   options: Intl.DateTimeFormatOptions
 ): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleString("en-IN", { ...options, timeZone });
+  return parseUtcTimestamp(iso).toLocaleString("en-IN", { ...options, timeZone });
 }
 
 export function toDateTimeLocalInTimeZone(
@@ -27,7 +33,7 @@ export function toDateTimeLocalInTimeZone(
   timeZone: string
 ): string {
   if (!iso) return "";
-  const p = partsAt(new Date(iso), timeZone);
+  const p = partsAt(parseUtcTimestamp(iso), timeZone);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
 }
