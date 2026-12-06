@@ -1270,6 +1270,7 @@ async def hammer_player(
         roster_size, paid_squad_size, adjusted_spent, reserve_base_price = (
             await _team_bid_context(db, event, winning_team)
         )
+        winning_team_name = winning_team.name
         remaining = winning_team.budget - adjusted_spent
         reserve = bid_rules.reserved_budget(
             event.team_min_players, paid_squad_size, reserve_base_price
@@ -1284,7 +1285,7 @@ async def hammer_player(
             event.deadline_at = None
             await db.commit()
             raise AuctionError(
-                f"Sale blocked: {winning_team.name}'s maximum affordable bid is "
+                f"Sale blocked: {winning_team_name}'s maximum affordable bid is "
                 f"{max_bid} after reserving {reserve} for the minimum squad"
             )
 
