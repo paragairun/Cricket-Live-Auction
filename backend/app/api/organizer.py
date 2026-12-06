@@ -234,6 +234,7 @@ async def create_practice_copy(
         status=AuctionStatus.draft,
         allowed_domains=list(source.allowed_domains or []),
         scheduled_at=None,
+        timezone=source.timezone,
         team_budget=source.team_budget,
         team_max_players=source.team_max_players,
         team_min_players=source.team_min_players,
