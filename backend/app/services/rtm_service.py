@@ -157,12 +157,15 @@ async def validate_raise(
     remaining = bidder.budget - adjusted_spent
     if squad >= bidder.max_players:
         raise RtmError(f"{bidder.name}'s roster is full")
+    # Report the bidder's actual available purse before the independent
+    # per-raise typo ceiling. Both checks reject an over-limit raise, but the
+    # purse message tells the operator the real amount this team can spend.
+    if amount > remaining:
+        raise RtmError(f"{bidder.name} has only {remaining} left")
     if amount > bid_rules.max_allowed_bid(current, bidder.budget):
         raise RtmError(
             f"Single-bid ceiling is {bid_rules.max_allowed_bid(current, bidder.budget)}"
         )
-    if amount > remaining:
-        raise RtmError(f"{bidder.name} has only {remaining} left")
 
     reserve = bid_rules.reserved_budget(
         event.team_min_players, paid_squad, reserve_base
