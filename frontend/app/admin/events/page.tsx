@@ -25,6 +25,7 @@ function formatScheduled(iso: string | null | undefined, timeZone: string) {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZoneName: "short",
   });
 }
 
