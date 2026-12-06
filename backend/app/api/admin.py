@@ -72,6 +72,10 @@ async def _default_timezone(db: AsyncSession) -> str:
     return setting.value if setting else DEFAULT_TIMEZONE
 
 
+router = APIRouter(prefix="/admin", tags=["admin"])
+
+AdminUser = Depends(require_role(ROLE_ADMIN))
+
 @router.get("/settings")
 async def get_admin_settings(
     current_user: User = AdminUser,
@@ -99,11 +103,6 @@ async def update_default_timezone(
     await db.execute(update(AuctionEvent).values(timezone=payload.timezone))
     await db.commit()
     return {"default_timezone": payload.timezone}
-
-router = APIRouter(prefix="/admin", tags=["admin"])
-
-AdminUser = Depends(require_role(ROLE_ADMIN))
-
 
 class InvitePayload(BaseModel):
     email: EmailStr
