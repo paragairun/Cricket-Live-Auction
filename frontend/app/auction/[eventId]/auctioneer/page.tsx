@@ -73,11 +73,6 @@ export default function AuctioneerPage() {
     setSelectedTeamId(useAuctionStore.getState().teams[0]?.id ?? null);
   };
 
-  useEffect(() => {
-    if (selectedTeamId == null && store.teams.length > 0) {
-      setSelectedTeamId(store.teams[0].id);
-    }
-  }, [selectedTeamId, store.teams]);
   const [teamStripPage, setTeamStripPage] = useState(0);
   const [teamStripProgress, setTeamStripProgress] = useState(0);
   const teamStripProgressRef = useRef(0);
@@ -973,6 +968,37 @@ export default function AuctioneerPage() {
       : (isOpeningBid ? activeBasePrice : displayActiveAP.current_bid) +
         currentIncrement
     : 0;
+
+  // A default team must be able to place the next valid bid, not merely have
+  // a positive purse. getTeamMaxBid includes squad-size and minimum-player
+  // purse reservations, matching the auctioneer's Max Bid display.
+  const eligibleBidTeams = useMemo(
+    () =>
+      !displayActiveAP
+        ? store.teams
+        : store.teams.filter(
+            (team) =>
+              team.player_count < team.max_players &&
+              getTeamMaxBid(team) >= (isOpeningBid ? activeBasePrice : nextBidAmount)
+          ),
+    [
+      store.teams,
+      displayActiveAP?.id,
+      isOpeningBid,
+      activeBasePrice,
+      nextBidAmount,
+      getTeamMaxBid,
+    ]
+  );
+
+  useEffect(() => {
+    const selectedIsEligible = eligibleBidTeams.some(
+      (team) => team.id === selectedTeamId
+    );
+    if (!selectedIsEligible) {
+      setSelectedTeamId(eligibleBidTeams[0]?.id ?? null);
+    }
+  }, [eligibleBidTeams, selectedTeamId]);
 
   const leadingTeam = displayActiveAP?.current_bid_team_id
     ? store.teams.find((t) => t.id === displayActiveAP.current_bid_team_id)
