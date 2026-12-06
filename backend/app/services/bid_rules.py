@@ -83,6 +83,8 @@ def validate_bid(
     min_squad: int,
     event_base_price: int,
     allow_same_price: bool = False,
+    team_paid_squad_size: int | None = None,
+    reserve_base_price: int | None = None,
 ) -> str | None:
     """Return an error message, or None when the bid is legal.
 
@@ -117,7 +119,11 @@ def validate_bid(
     if amount > remaining:
         return f"Insufficient purse. Remaining: {remaining}"
 
-    reserve = reserved_budget(min_squad, team_squad_size, event_base_price)
+    reserve = reserved_budget(
+        min_squad,
+        team_squad_size if team_paid_squad_size is None else team_paid_squad_size,
+        event_base_price if reserve_base_price is None else reserve_base_price,
+    )
     if reserve and amount > remaining - reserve:
         return (
             f"Must keep {reserve} back to fill the minimum squad of {min_squad}. "
