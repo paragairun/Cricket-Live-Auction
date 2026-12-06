@@ -37,6 +37,7 @@ class EventCardOut(BaseModel):
     player_count: int
     auctioneer_id: Optional[int]
     scheduled_at: Optional[datetime]
+    timezone: str = "Asia/Kolkata"
     created_at: datetime
     my_roles: list[str] = []
     viewer_count: Optional[int] = None
@@ -167,6 +168,7 @@ async def _to_card(event: AuctionEvent, user: User, db: AsyncSession) -> EventCa
         player_count=len(players),
         auctioneer_id=event.auctioneer_id,
         scheduled_at=event.scheduled_at,
+        timezone=event.timezone,
         created_at=event.created_at,
         my_roles=my_roles,
         viewer_count=viewer_count,
