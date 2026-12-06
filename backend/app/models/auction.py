@@ -192,6 +192,7 @@ class AuctionEvent(Base):
     )
     allowed_domains: Mapped[list[str]] = mapped_column(StringList, default=list)
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata", nullable=False)
 
     team_budget: Mapped[int] = mapped_column(Integer, default=100000)
     team_max_players: Mapped[int] = mapped_column(Integer, default=15)
