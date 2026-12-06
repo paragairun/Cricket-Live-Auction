@@ -18,6 +18,7 @@ interface EventCardData {
   created_at: string;
   my_roles: string[];
   scheduled_at?: string | null;
+  timezone?: string;
   viewer_count?: number;
   logo?: string | null;
 }
