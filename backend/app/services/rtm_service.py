@@ -78,10 +78,9 @@ async def rights_holder_for(
     if event.rtm_cards_per_team and holder.rtm_cards_used >= event.rtm_cards_per_team:
         return None
 
-    if holder.budget - holder.spent < ap.current_bid:
-        return None
-
-    if len(holder.players or []) >= holder.max_players:
+    try:
+        await validate_match(db, event, ap)
+    except RtmError:
         return None
 
     return holder
@@ -134,7 +133,9 @@ async def validate_raise(
     if amount <= current:
         raise RtmError(f"A raise must exceed the current figure ({current})")
 
-    from app.services.auction_service import _load_slabs, _squad_size
+    from app.services.auction_service import (
+        _load_slabs, _team_bid_context
+    )
 
     slabs = await _load_slabs(db, event.id)
     step = bid_rules.increment_for(slabs, current)
@@ -150,13 +151,24 @@ async def validate_raise(
     if bidder is None:
         raise RtmError("The winning bidder is no longer in this event")
 
-    squad = await _squad_size(db, event.id, bidder.id)
-    remaining = bidder.budget - bidder.spent
+    squad, paid_squad, adjusted_spent, reserve_base = await _team_bid_context(
+        db, event, bidder
+    )
+    remaining = bidder.budget - adjusted_spent
+    if squad >= bidder.max_players:
+        raise RtmError(f"{bidder.name}'s roster is full")
+    # Report the bidder's actual available purse before the independent
+    # per-raise typo ceiling. Both checks reject an over-limit raise, but the
+    # purse message tells the operator the real amount this team can spend.
     if amount > remaining:
         raise RtmError(f"{bidder.name} has only {remaining} left")
+    if amount > bid_rules.max_allowed_bid(current, bidder.budget):
+        raise RtmError(
+            f"Single-bid ceiling is {bid_rules.max_allowed_bid(current, bidder.budget)}"
+        )
 
     reserve = bid_rules.reserved_budget(
-        event.team_min_players, squad, event.player_base_price
+        event.team_min_players, paid_squad, reserve_base
     )
     if reserve and amount > remaining - reserve:
         raise RtmError(
@@ -175,20 +187,22 @@ async def validate_match(
         raise RtmError("The rights-holding team is no longer in this event")
 
     amount = ap.rtm_top_amount or ap.current_bid
-    remaining = holder.budget - holder.spent
+
+    from app.services.auction_service import _team_bid_context
+
+    squad, paid_squad, adjusted_spent, reserve_base = await _team_bid_context(
+        db, event, holder
+    )
+    if squad >= holder.max_players:
+        raise RtmError(f"{holder.name}'s roster is full")
+
+    remaining = holder.budget - adjusted_spent
     if amount > remaining:
         raise RtmError(
             f"{holder.name} cannot match {amount} — only {remaining} left"
         )
-
-    from app.services.auction_service import _squad_size
-
-    squad = await _squad_size(db, event.id, holder.id)
-    if squad >= holder.max_players:
-        raise RtmError(f"{holder.name}'s roster is full")
-
     reserve = bid_rules.reserved_budget(
-        event.team_min_players, squad, event.player_base_price
+        event.team_min_players, paid_squad, reserve_base
     )
     if reserve and amount > remaining - reserve:
         raise RtmError(
