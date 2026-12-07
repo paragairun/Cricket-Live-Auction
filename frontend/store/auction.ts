@@ -105,6 +105,7 @@ export interface Nomination {
 
 interface AuctionState {
   eventId: number | null;
+  presentationStage: "welcome" | "intro" | "auction" | "squads";
   status: string;
   activePlayerId: number | null;
   noTimer: boolean;
@@ -130,6 +131,7 @@ interface AuctionState {
   nominations: Nomination[];
 
   setFullState: (payload: any) => void;
+  setPresentationStage: (stage: "welcome" | "intro" | "auction" | "squads") => void;
   setRtm: (rtm: RtmState | null) => void;
   setNominations: (nominations: Nomination[]) => void;
   setConnection: (state: ConnectionState) => void;
@@ -168,6 +170,7 @@ export function remainingSeconds(
 
 export const useAuctionStore = create<AuctionState>((set, get) => ({
   eventId: null,
+  presentationStage: "welcome",
   status: "draft",
   activePlayerId: null,
   noTimer: false,
@@ -188,6 +191,7 @@ export const useAuctionStore = create<AuctionState>((set, get) => ({
   setFullState: (payload) =>
     set((prev) => ({
       eventId: payload.event_id ?? prev.eventId,
+      presentationStage: payload.presentation_stage ?? prev.presentationStage,
       status: payload.status ?? prev.status,
       activePlayerId:
         payload.active_auction_player_id !== undefined
@@ -222,6 +226,8 @@ export const useAuctionStore = create<AuctionState>((set, get) => ({
     if (get().connection === connection) return;
     set({ connection });
   },
+
+  setPresentationStage: (presentationStage) => set({ presentationStage }),
 
   setRtm: (rtm) => set({ rtm }),
 
