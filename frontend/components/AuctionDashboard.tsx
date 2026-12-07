@@ -1731,8 +1731,9 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
 
           {/* RIGHT ZONE: Bidding Controls + Active Bid / Winning Team Banner */}
           <div className="lg:col-span-6 min-h-0 flex flex-col justify-between gap-2 max-w-[540px] w-full mx-auto lg:mx-0">
-            {/* Top action buttons row: UP | DOWN | NO BID */}
-            <div className="grid grid-cols-3 gap-2">
+            {/* Operator-only bidding controls */}
+            {!readOnly && (
+              <div className="grid grid-cols-3 gap-2">
               <button
                 hidden={readOnly}
                 type="button"
@@ -1774,7 +1775,8 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                   ⊘ NO BID
                 </span>
               </button>
-            </div>
+              </div>
+            )}
 
             {/* Compact red SUBMIT button + right-aligned pick manually link */}
             <div>
@@ -1806,15 +1808,17 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               </button>
 
               <div className="flex items-center justify-between mt-1">
-                <label hidden={readOnly} className="inline-flex items-center gap-1.5 text-[10px] text-white/80 cursor-pointer">
+                {!readOnly && (
+                  <label className="inline-flex items-center gap-1.5 text-[10px] text-white/80 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={autoAdvance}
                     onChange={(e) => void handleToggleAutoAdvance(e.target.checked)}
                     className="accent-amber-300 w-3 h-3"
                   />
-                  <span>Auto-advance</span>
-                </label>
+                    <span>Auto-advance</span>
+                  </label>
+                )}
 
                 <div className="flex items-center gap-3">
                   {unsoldPlayers.length > 0 && pendingPlayers.length === 0 && status === "active" && (
