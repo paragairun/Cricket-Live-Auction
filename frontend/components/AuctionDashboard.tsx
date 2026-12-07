@@ -71,6 +71,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   >({});
 
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
+  const keyboardBidActionInFlightRef = useRef(false);
   // Let the single eligibility effect below choose the first valid bidder.
   // Selecting teams[0] here races the eligibility calculation and can leave
   // an ineligible team selected until another state change.
@@ -1091,14 +1092,61 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     const handleAuctionKeyDown = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
-        event.repeat ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey
       ) return;
 
       const key = event.key.toLowerCase();
-      if (key === "escape") {
+      const isArrowKey = ["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key);
+      if (event.repeat && !isArrowKey) return;
+
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        if (
+          target.isContentEditable ||
+          target.closest(
+            "input, textarea, select, [contenteditable='true'], [role='textbox']"
+          )
+        ) return;
+        // Arrow shortcuts must still work after clicking a dashboard button;
+        // buttons commonly retain focus and previously swallowed these keys.
+        if (!isArrowKey && target.closest("button, a, [role='button']")) return;
+      }
+
+      if (status === "active" && key === "arrowup") {
+        event.preventDefault();
+        if (!busyAction && !keyboardBidActionInFlightRef.current) {
+          keyboardBidActionInFlightRef.current = true;
+          void handleBidUp().finally(() => {
+            keyboardBidActionInFlightRef.current = false;
+          });
+        }
+      } else if (status === "active" && key === "arrowdown") {
+        event.preventDefault();
+        if (!busyAction && !keyboardBidActionInFlightRef.current) {
+          keyboardBidActionInFlightRef.current = true;
+          void handleBidDown().finally(() => {
+            keyboardBidActionInFlightRef.current = false;
+          });
+        }
+      } else if (
+        status === "active" &&
+        (key === "arrowleft" || key === "arrowright") &&
+        eligibleBidTeams.length > 0
+      ) {
+        event.preventDefault();
+        const currentIndex = eligibleBidTeams.findIndex(
+          (team) => team.id === selectedTeamId
+        );
+        const direction = key === "arrowright" ? 1 : -1;
+        const nextIndex =
+          currentIndex < 0
+            ? 0
+            : (currentIndex + direction + eligibleBidTeams.length) %
+              eligibleBidTeams.length;
+        setSelectedTeamId(eligibleBidTeams[nextIndex].id);
+      } else if (key === "escape") {
         if (showEditBidModal) {
           event.preventDefault();
           setShowEditBidModal(false);
@@ -1106,25 +1154,6 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
           event.preventDefault();
           setActiveDrawerTab("none");
         }
-        return;
-      }
-
-      const target = event.target;
-      if (target instanceof HTMLElement) {
-        if (
-          target.isContentEditable ||
-          target.closest(
-            "input, textarea, select, [contenteditable='true'], [role='textbox'], button, a, [role='button']"
-          )
-        ) return;
-      }
-
-      if (status === "active" && key === "arrowup") {
-        event.preventDefault();
-        if (!busyAction) void handleBidUp();
-      } else if (status === "active" && key === "arrowdown") {
-        event.preventDefault();
-        if (!busyAction) void handleBidDown();
       } else if (status === "active" && key === "enter") {
         event.preventDefault();
         if (!busyAction) void handleSubmit();
@@ -1146,22 +1175,6 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
           event.preventDefault();
           void handlePickPlayer(nextPlayer.id);
         }
-      } else if (
-        status === "active" &&
-        (key === "arrowleft" || key === "arrowright") &&
-        eligibleBidTeams.length > 0
-      ) {
-        event.preventDefault();
-        const currentIndex = eligibleBidTeams.findIndex(
-          (team) => team.id === selectedTeamId
-        );
-        const direction = key === "arrowright" ? 1 : -1;
-        const nextIndex =
-          currentIndex < 0
-            ? 0
-            : (currentIndex + direction + eligibleBidTeams.length) %
-              eligibleBidTeams.length;
-        setSelectedTeamId(eligibleBidTeams[nextIndex].id);
       }
     };
 
