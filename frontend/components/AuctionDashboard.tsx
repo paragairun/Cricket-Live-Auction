@@ -1316,7 +1316,6 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             <div className="text-center">
               <div className="mx-auto mb-3 w-24 h-24 sm:w-32 sm:h-32 rounded-3xl border border-amber-300/25 bg-black/35 shadow-[0_20px_80px_rgba(0,0,0,0.45)] flex items-center justify-center overflow-hidden">
                 {eventLogo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={eventLogo} alt={eventName + " logo"} className="w-full h-full object-contain" />
                 ) : (
                   <div className="text-5xl sm:text-6xl font-black tracking-tight text-amber-300/80">
