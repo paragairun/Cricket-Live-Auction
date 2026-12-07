@@ -1539,7 +1539,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
 
           {/* Right: RESTART + START / PAUSE */}
           <div className="flex items-center justify-end gap-5">
-            {status !== "completed" && (
+            {status !== "completed" && !readOnly && (
               <>
                 <button
                   type="button"
