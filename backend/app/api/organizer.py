@@ -904,8 +904,12 @@ async def export_completed_squad_report(
     for row in player_rows:
         registration = registrations.get(row["player_id"])
         if registration:
-            row["base_price"] = registration.base_price
             category = categories.get(registration.category_id)
+            row["base_price"] = (
+                category.base_price
+                if category and category.base_price > 0
+                else registration.base_price
+            )
             row["category"] = category.name if category else "—"
 
     if format == "xlsx":
@@ -982,17 +986,17 @@ async def export_completed_squad_report(
     summary_table = Table(summary_data, repeatRows=1, hAlign="LEFT")
     summary_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#1F2937")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),("GRID",(0,0),(-1,-1),0.35,colors.HexColor("#CBD5E1")),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F3F4F6")]),("FONTSIZE",(0,0),(-1,-1),8),("PADDING",(0,0),(-1,-1),5)]))
     story.extend([summary_table, Spacer(1, 8*mm), Paragraph("Complete Player Details", styles["Heading2"])])
-    detail_data = [["Team", "Player", "Role", "Age", "Bat", "Bowl", "Field", "Overall", "Purchase (INR)"]]
-    detail_data.extend([[r["team"], r["player"], r["role"], str(r["age"] or "—"), str(r["batting"]), str(r["bowling"]), str(r["fielding"]), str(r["overall"]), f'{r["purchase_price"]:,}' if r["purchase_price"] is not None else "—"] for r in player_rows])
-    detail_table = Table(detail_data, repeatRows=1, colWidths=[32*mm,42*mm,20*mm,12*mm,13*mm,13*mm,13*mm,15*mm,28*mm])
+    detail_data = [["Team", "Player", "Role", "Age", "Category", "Bat", "Bowl", "Field", "Overall", "Base (INR)", "Purchase (INR)"]]
+    detail_data.extend([[r["team"], r["player"], r["role"], str(r["age"] or "—"), r["category"], str(r["batting"]), str(r["bowling"]), str(r["fielding"]), str(r["overall"]), f'{r["base_price"]:,}' if r["base_price"] is not None else "—", f'{r["purchase_price"]:,}' if r["purchase_price"] is not None else "—"] for r in player_rows])
+    detail_table = Table(detail_data, repeatRows=1, colWidths=[28*mm,38*mm,18*mm,10*mm,24*mm,11*mm,11*mm,11*mm,15*mm,23*mm,23*mm])
     detail_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#1F2937")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),("GRID",(0,0),(-1,-1),0.3,colors.HexColor("#CBD5E1")),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F3F4F6")]),("FONTSIZE",(0,0),(-1,-1),7),("PADDING",(0,0),(-1,-1),4)]))
     story.append(detail_table)
     for team_data in team_rows:
         team = team_data["team"]
         story.extend([PageBreak(), Paragraph(f"{team.name} — Squad", styles["Heading1"]), Paragraph(f'Captain: {team.captain.name if team.captain else "—"} | Squad: {team_data["squad_count"]} | Spent: INR {team.spent:,} | Remaining: INR {team.budget - team.spent:,}', styles["Normal"]), Spacer(1, 4*mm)])
-        rows = [["Player", "Role", "Age", "Batting", "Bowling", "Fielding", "Overall", "Final Price (INR)"]]
-        rows.extend([[r["player"], r["role"], str(r["age"] or "—"), str(r["batting"]), str(r["bowling"]), str(r["fielding"]), str(r["overall"]), f'{r["purchase_price"]:,}' if r["purchase_price"] is not None else "—"] for r in team_data["roster"]])
-        table = Table(rows, repeatRows=1, colWidths=[48*mm,22*mm,15*mm,20*mm,20*mm,20*mm,20*mm,32*mm])
+        rows = [["Player", "Role", "Age", "Category", "Batting", "Bowling", "Fielding", "Overall", "Base (INR)", "Final Price (INR)"]]
+        rows.extend([[r["player"], r["role"], str(r["age"] or "—"), r["category"], str(r["batting"]), str(r["bowling"]), str(r["fielding"]), str(r["overall"]), f'{r["base_price"]:,}' if r["base_price"] is not None else "—", f'{r["purchase_price"]:,}' if r["purchase_price"] is not None else "—"] for r in team_data["roster"]])
+        table = Table(rows, repeatRows=1, colWidths=[38*mm,18*mm,10*mm,22*mm,13*mm,13*mm,13*mm,15*mm,25*mm,25*mm])
         table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#1F2937")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),("GRID",(0,0),(-1,-1),0.3,colors.HexColor("#CBD5E1")),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F3F4F6")]),("FONTSIZE",(0,0),(-1,-1),8),("PADDING",(0,0),(-1,-1),5)]))
         story.append(table)
     doc.build(story)
