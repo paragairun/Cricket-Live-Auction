@@ -377,17 +377,6 @@ export default function SpectatePage() {
     return () => window.clearInterval(id);
   }, [store.teams.length, store.status, teamStripPageCount]);
 
-  useEffect(() => {
-    const leadingId = displayAP?.current_bid_team_id;
-    if (!leadingId || store.teams.length <= 6) return;
-    const index = store.teams.findIndex((team) => team.id === leadingId);
-    if (index < 0) return;
-    setTeamStripPage(Math.floor(index / 6));
-    teamStripProgressRef.current = 0;
-    setTeamStripProgress(0);
-    teamStripBidHoldUntilRef.current = Date.now() + 15000;
-  }, [displayAP?.current_bid_team_id, displayAP?.current_bid, store.teams]);
-
   useEffect(() => () => {
     if (saleCelebrationTimerRef.current) clearTimeout(saleCelebrationTimerRef.current);
   }, []);
@@ -398,6 +387,17 @@ export default function SpectatePage() {
     (lastShownAuctionPlayerId
       ? store.players.find((p) => p.id === lastShownAuctionPlayerId)
       : undefined);
+
+  useEffect(() => {
+    const leadingId = displayAP?.current_bid_team_id;
+    if (!leadingId || store.teams.length <= 6) return;
+    const index = store.teams.findIndex((team) => team.id === leadingId);
+    if (index < 0) return;
+    setTeamStripPage(Math.floor(index / 6));
+    teamStripProgressRef.current = 0;
+    setTeamStripProgress(0);
+    teamStripBidHoldUntilRef.current = Date.now() + 15000;
+  }, [displayAP?.current_bid_team_id, displayAP?.current_bid, store.teams]);
   const timer = spectateSecondsLeft ?? 0;
   const timerColor = timer > 30 ? "text-green-400" : timer > 10 ? "text-amber-400" : "text-red-400 animate-pulse";
   const captainIds = auctionCaptainIds;
@@ -630,49 +630,50 @@ export default function SpectatePage() {
                   </div>
                 )}
 
-                <div className="space-y-1.5">
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {stripTeams.map((team) => {
-                      const leading = displayAP?.current_bid_team_id === team.id;
-                      const remaining = team.budget - team.spent;
-                      const reserveSlots = getRemainingAuctionReserveSlots(
-                        store.rules?.team_min_players ?? 0,
-                        team.player_count,
-                        team.captain_id != null
-                      );
-                      const slotsLeft = Math.max(0, team.max_players - team.player_count);
-                      const maxBid = slotsLeft > 0
-                        ? Math.max(0, remaining - reserveSlots * minAuctionBasePrice)
-                        : 0;
-                      return (
-                        <div key={team.id} className={`min-w-0 border px-3 py-2.5 ${leading ? "border-amber-300 bg-black/75 ring-1 ring-amber-300/60" : "border-white/20 bg-black/45"}`}>
-                          <div className="flex items-center gap-2">
-                            {team.logo && <img src={team.logo} alt="" className="h-7 w-7 shrink-0 object-contain" />}
-                            <p className="truncate text-xs font-black uppercase text-white">{team.name}</p>
-                          </div>
-                          <div className="mt-2 flex items-center justify-between gap-2 text-[10px] font-semibold text-white/70">
-                            <span>{team.player_count}/{team.max_players} players</span>
-                            <span className="text-amber-200">₹{remaining.toLocaleString("en-IN")}</span>
-                          </div>
-                          <p className="mt-1 text-[9px] font-bold uppercase text-white/45">Max bid ₹{Math.min(maxBid, remaining).toLocaleString("en-IN")}</p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {store.teams.length > 6 && (
-                    <div className="h-1 overflow-hidden rounded bg-black/40">
-                      <div className="h-full bg-amber-300" style={{ width: `${teamStripProgress}%` }} />
-                    </div>
-                  )}
-                </div>
+
               </section>
             </div>
           </main>
+          <section className="shrink-0 border-t border-white/15 bg-[#08090d] px-4 py-2 sm:px-6">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {stripTeams.map((team) => {
+                const leading = displayAP?.current_bid_team_id === team.id;
+                const remaining = Math.max(0, team.budget - team.spent);
+                const reserveSlots = getRemainingAuctionReserveSlots(
+                  store.rules?.team_min_players ?? 0,
+                  team.player_count,
+                  team.captain_id != null
+                );
+                const slotsLeft = Math.max(0, team.max_players - team.player_count);
+                const maxBid = slotsLeft > 0
+                  ? Math.max(0, remaining - reserveSlots * minAuctionBasePrice)
+                  : 0;
+                return (
+                  <div key={team.id} className={`min-w-0 border px-3 py-2 ${leading ? "border-amber-300 bg-black/75 ring-1 ring-amber-300/60" : "border-white/20 bg-black/45"}`}>
+                    <div className="flex items-center gap-2">
+                      {team.logo && <img src={team.logo} alt="" className="h-7 w-7 shrink-0 object-contain" />}
+                      <p className="truncate text-xs font-black uppercase text-white">{team.name}</p>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2 text-[10px] font-semibold text-white/70">
+                      <span>{team.player_count}/{team.max_players} players</span>
+                      <span className="text-amber-200">₹{remaining.toLocaleString("en-IN")}</span>
+                    </div>
+                    <p className="mt-1 text-[9px] font-bold uppercase text-white/45">Max bid ₹{Math.min(maxBid, remaining).toLocaleString("en-IN")}</p>
+                  </div>
+                );
+              })}
+            </div>
+            {store.teams.length > 6 && (
+              <div className="mt-1 h-1 overflow-hidden rounded bg-black/40">
+                <div className="h-full bg-amber-300" style={{ width: `${teamStripProgress}%` }} />
+              </div>
+            )}
+          </section>
           <section className="grid shrink-0 grid-cols-2 gap-2 border-t border-white/15 bg-[#08090d] px-4 py-2 sm:px-6">
             <div className="min-h-0 rounded-lg border border-amber-400/25 bg-black/45 p-2">
               <div className="mb-1 flex items-center justify-between">
                 <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">Players</h2>
-                <span className="text-[10px] font-bold tabular-nums text-white/60">{soldPlayers.length}/{store.players.length}</span>
+                <span className="text-[10px] font-bold tabular-nums text-white/60">{soldPlayers.length}/{Math.max(0, store.players.length - captainIds.size)}</span>
               </div>
               <div className="max-h-20 space-y-1 overflow-y-auto text-[10px] text-white/75">
                 {soldPlayers.length ? soldPlayers.map((player) => (
