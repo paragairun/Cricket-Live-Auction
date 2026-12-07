@@ -824,6 +824,164 @@ async def export_players_xlsx(
     )
 
 
+
+
+# ── Completed auction squad report (Excel / PDF) ──────────────────────────────
+
+def _squad_report_rows(teams):
+    """Build one canonical report model; captains are shown but never double-counted."""
+    summary = []
+    player_rows = []
+    team_rows = []
+    for team in teams:
+        sales = list(team.players or [])
+        sale_player_ids = {tp.player_id for tp in sales}
+        captain = team.captain
+        captain_is_purchase = bool(captain and captain.id in sale_player_ids)
+        squad_count = len(sales) + (1 if captain and not captain_is_purchase else 0)
+        roster = []
+        if captain and not captain_is_purchase:
+            row = {
+                "team": team.name, "player": captain.name, "role": "Captain",
+                "age": captain.age, "batting": captain.batting_rating,
+                "bowling": captain.bowling_rating, "fielding": captain.fielding_rating,
+                "overall": round((captain.batting_rating + captain.bowling_rating + captain.fielding_rating) / 3, 2),
+                "category": "Captain", "base_price": None, "purchase_price": None,
+                "is_captain": True,
+            }
+            roster.append(row)
+            player_rows.append(row)
+        for tp in sorted(sales, key=lambda item: (item.player.name if item.player else "")):
+            player = tp.player
+            if not player:
+                continue
+            is_captain = player.id == team.captain_id
+            row = {
+                "team": team.name, "player": player.name, "role": "Captain" if is_captain else "Player",
+                "age": player.age, "batting": player.batting_rating,
+                "bowling": player.bowling_rating, "fielding": player.fielding_rating,
+                "overall": round((player.batting_rating + player.bowling_rating + player.fielding_rating) / 3, 2),
+                "category": "—", "base_price": None, "purchase_price": tp.sold_price,
+                "is_captain": is_captain,
+            }
+            roster.append(row)
+            player_rows.append(row)
+        team_rows.append({"team": team, "roster": roster, "squad_count": squad_count})
+        summary.append({
+            "team": team.name, "captain": captain.name if captain else "—",
+            "player_count": squad_count, "purchased_count": len(sales),
+            "spent": team.spent, "remaining": team.budget - team.spent,
+            "budget": team.budget,
+        })
+    return summary, player_rows, team_rows
+
+
+@router.get("/events/{event_id}/squad-report")
+async def export_completed_squad_report(
+    event_id: int,
+    format: str = Query("xlsx", pattern="^(xlsx|pdf)$"),
+    ctx: EventContext = SetupCtx,
+    db: AsyncSession = Depends(get_db),
+):
+    """Download the final team/squad report after an auction is completed."""
+    if ctx.event.status != AuctionStatus.completed:
+        raise HTTPException(status_code=409, detail="Squad reports are available after the auction is completed")
+    result = await db.execute(
+        select(Team).where(Team.event_id == event_id).order_by(Team.name)
+    )
+    teams = result.scalars().all()
+    summary, player_rows, team_rows = _squad_report_rows(teams)
+
+    if format == "xlsx":
+        if not HAS_OPENPYXL:
+            raise HTTPException(status_code=501, detail="Excel export dependency is not installed")
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Team Summary"
+        headers = ["Team", "Captain", "Squad Size", "Purchased Players", "Total Spent (INR)", "Remaining Purse (INR)", "Budget (INR)"]
+        ws.append(headers)
+        for row in summary:
+            ws.append([row["team"], row["captain"], row["player_count"], row["purchased_count"], row["spent"], row["remaining"], row["budget"]])
+        detail = wb.create_sheet("Player Details")
+        detail_headers = ["Team", "Player", "Role", "Age", "Batting", "Bowling", "Fielding", "Overall", "Category", "Base Price (INR)", "Final Purchase Price (INR)"]
+        detail.append(detail_headers)
+        for row in player_rows:
+            detail.append([row["team"], row["player"], row["role"], row["age"] or "", row["batting"], row["bowling"], row["fielding"], row["overall"], row["category"], row["base_price"] or "", row["purchase_price"] if row["purchase_price"] is not None else ""])
+        for team_data in team_rows:
+            safe = "".join(ch for ch in team_data["team"].name if ch not in "[]:*?/\\\\").strip()[:25] or "Team"
+            sheet_name = safe
+            suffix = 2
+            while sheet_name in wb.sheetnames:
+                sheet_name = f"{safe[:27]} {suffix}"
+                suffix += 1
+            sheet = wb.create_sheet(sheet_name)
+            team = team_data["team"]
+            sheet.append([team.name])
+            sheet.append(["Captain", team.captain.name if team.captain else "—"])
+            sheet.append(["Squad Size", team_data["squad_count"], "Total Spent (INR)", team.spent, "Remaining Purse (INR)", team.budget - team.spent])
+            sheet.append([])
+            sheet.append(detail_headers[1:])
+            for row in team_data["roster"]:
+                sheet.append([row["player"], row["role"], row["age"] or "", row["batting"], row["bowling"], row["fielding"], row["overall"], row["category"], row["base_price"] or "", row["purchase_price"] if row["purchase_price"] is not None else ""])
+            sheet.freeze_panes = "A6"
+            sheet.auto_filter.ref = f"A5:J{max(5, sheet.max_row)}"
+        for sheet in wb.worksheets:
+            sheet.freeze_panes = sheet.freeze_panes or "A2"
+            if sheet.max_row >= 1 and sheet.title in ("Team Summary", "Player Details"):
+                sheet.auto_filter.ref = sheet.dimensions
+            for cell in sheet[1]:
+                cell.font = Font(bold=True, color="FFFFFF")
+                cell.fill = PatternFill("solid", fgColor="1F2937")
+                cell.alignment = Alignment(horizontal="center")
+            for column in sheet.columns:
+                letter = get_column_letter(column[0].column)
+                width = min(34, max(12, max((len(str(c.value or "")) for c in column), default=10) + 2))
+                sheet.column_dimensions[letter].width = width
+        buffer = io.BytesIO()
+        wb.save(buffer)
+        buffer.seek(0)
+        return StreamingResponse(
+            buffer,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f'attachment; filename="auction-squad-report-{event_id}.xlsx"'},
+        )
+
+    try:
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import A4, landscape
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import mm
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+    except ImportError:
+        raise HTTPException(status_code=501, detail="PDF export dependency is not installed")
+
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=landscape(A4), rightMargin=12*mm, leftMargin=12*mm, topMargin=12*mm, bottomMargin=12*mm)
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="ReportTitle", parent=styles["Title"], fontSize=20, leading=24, alignment=1, textColor=colors.HexColor("#111827")))
+    story = [Paragraph(f"{ctx.event.name} — Final Squad Report", styles["ReportTitle"]), Spacer(1, 6*mm)]
+    summary_data = [["Team", "Captain", "Squad", "Purchased", "Spent (INR)", "Remaining (INR)", "Budget (INR)"]]
+    summary_data.extend([[r["team"], r["captain"], str(r["player_count"]), str(r["purchased_count"]), f'{r["spent"]:,}', f'{r["remaining"]:,}', f'{r["budget"]:,}'] for r in summary])
+    summary_table = Table(summary_data, repeatRows=1, hAlign="LEFT")
+    summary_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#1F2937")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),("GRID",(0,0),(-1,-1),0.35,colors.HexColor("#CBD5E1")),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F3F4F6")]),("FONTSIZE",(0,0),(-1,-1),8),("PADDING",(0,0),(-1,-1),5)]))
+    story.extend([summary_table, Spacer(1, 8*mm), Paragraph("Complete Player Details", styles["Heading2"])])
+    detail_data = [["Team", "Player", "Role", "Age", "Bat", "Bowl", "Field", "Overall", "Purchase (INR)"]]
+    detail_data.extend([[r["team"], r["player"], r["role"], str(r["age"] or "—"), str(r["batting"]), str(r["bowling"]), str(r["fielding"]), str(r["overall"]), f'{r["purchase_price"]:,}' if r["purchase_price"] is not None else "—"] for r in player_rows])
+    detail_table = Table(detail_data, repeatRows=1, colWidths=[32*mm,42*mm,20*mm,12*mm,13*mm,13*mm,13*mm,15*mm,28*mm])
+    detail_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#1F2937")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),("GRID",(0,0),(-1,-1),0.3,colors.HexColor("#CBD5E1")),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F3F4F6")]),("FONTSIZE",(0,0),(-1,-1),7),("PADDING",(0,0),(-1,-1),4)]))
+    story.append(detail_table)
+    for team_data in team_rows:
+        team = team_data["team"]
+        story.extend([PageBreak(), Paragraph(f"{team.name} — Squad", styles["Heading1"]), Paragraph(f'Captain: {team.captain.name if team.captain else "—"} | Squad: {team_data["squad_count"]} | Spent: INR {team.spent:,} | Remaining: INR {team.budget - team.spent:,}', styles["Normal"]), Spacer(1, 4*mm)])
+        rows = [["Player", "Role", "Age", "Batting", "Bowling", "Fielding", "Overall", "Final Price (INR)"]]
+        rows.extend([[r["player"], r["role"], str(r["age"] or "—"), str(r["batting"]), str(r["bowling"]), str(r["fielding"]), str(r["overall"]), f'{r["purchase_price"]:,}' if r["purchase_price"] is not None else "—"] for r in team_data["roster"]])
+        table = Table(rows, repeatRows=1, colWidths=[48*mm,22*mm,15*mm,20*mm,20*mm,20*mm,20*mm,32*mm])
+        table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#1F2937")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),("GRID",(0,0),(-1,-1),0.3,colors.HexColor("#CBD5E1")),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F3F4F6")]),("FONTSIZE",(0,0),(-1,-1),8),("PADDING",(0,0),(-1,-1),5)]))
+        story.append(table)
+    doc.build(story)
+    buffer.seek(0)
+    return StreamingResponse(buffer, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="auction-squad-report-{event_id}.pdf"'})
+
 # ── Teams ─────────────────────────────────────────────────────────────────────
 
 
