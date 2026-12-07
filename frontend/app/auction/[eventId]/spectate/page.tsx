@@ -626,7 +626,7 @@ export default function SpectatePage() {
                   </div>
                 </div>
 
-                {saleCelebration || displayAP?.status === "sold" ? (
+                {saleCelebration ? (
                   <div className="sold-panel-rise relative isolate overflow-hidden border border-amber-300/50 bg-gradient-to-r from-amber-700 via-yellow-600 to-amber-700 px-5 py-4 text-center shadow-[0_0_24px_rgba(255,193,7,0.35)]">
                     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
                       <span className="sold-firework-burst absolute left-[3%] top-[8%] text-3xl">🎆</span>
@@ -644,6 +644,11 @@ export default function SpectatePage() {
                       <p className="text-sm font-black text-white">{saleCelebration?.teamName || getTeamName(displayAP.current_bid_team_id)} · ₹{(saleCelebration?.soldPrice ?? displayAP.current_bid).toLocaleString("en-IN")}</p>
                     </div>
                     <style>{`@keyframes sold-banner-pop { 0% { opacity: 0; transform: translateY(12px) scale(.8); } 70% { opacity: 1; transform: translateY(-2px) scale(1.04); } 100% { opacity: 1; transform: none; } } @keyframes sold-firework-burst { 0% { opacity: 0; transform: scale(.25) rotate(-18deg); } 35% { opacity: 1; transform: scale(1.15) rotate(8deg); } 100% { opacity: 0; transform: scale(1.65) rotate(24deg); } } @keyframes sold-confetti-fall { 0% { opacity: 0; transform: translateY(-24px) rotate(0); } 18% { opacity: 1; } 100% { opacity: 0; transform: translateY(170px) rotate(560deg); } } .sold-banner-pop { animation: sold-banner-pop .7s ease-out both; } .sold-panel-rise { animation: sold-banner-pop .55s ease-out both; } .sold-firework-burst { animation: sold-firework-burst 1.8s ease-out infinite; } .sold-confetti-fall { animation: sold-confetti-fall 2.6s linear infinite; } @media (prefers-reduced-motion: reduce) { .sold-banner-pop, .sold-panel-rise, .sold-firework-burst, .sold-confetti-fall { animation: none !important; } }`}</style>
+                  </div>
+                ) : displayAP?.status === "sold" ? (
+                  <div className="border border-emerald-300/40 bg-emerald-950/75 px-5 py-4 text-center">
+                    <p className="text-3xl font-black uppercase tracking-wider text-emerald-300">SOLD</p>
+                    <p className="mt-1 text-sm font-semibold text-white">{playerNames[displayAP.player_id] || displayAP.name || "Player"} · {getTeamName(displayAP.current_bid_team_id)} · ₹{displayAP.current_bid.toLocaleString("en-IN")}</p>
                   </div>
                 ) : displayAP?.status === "unsold" ? (
                   <div className="border border-red-300/40 bg-red-950/75 px-5 py-4 text-center">
