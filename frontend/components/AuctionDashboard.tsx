@@ -1238,6 +1238,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             <div className="mt-3 sm:mt-4 flex flex-col-reverse sm:flex-row items-center justify-center gap-4">
               {status !== "completed" && (
                 <button
+                  hidden={readOnly}
                   type="button"
                   onClick={handleResetMock}
                   disabled={busyAction}
@@ -1248,6 +1249,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               )}
               {status === "ready" || status === "paused" ? (
                 <button
+                  hidden={readOnly}
                   type="button"
                   onClick={startAuction}
                   disabled={busyAction}
@@ -1382,6 +1384,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
 
                 {status !== "active" ? (
                   <button
+                    hidden={readOnly}
                     type="button"
                     onClick={startAuction}
                     className="flex flex-col items-center text-emerald-400 hover:text-emerald-300 transition"
@@ -1393,6 +1396,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                   </button>
                 ) : (
                   <button
+                    hidden={readOnly}
                     type="button"
                     onClick={pauseAuction}
                     className="flex flex-col items-center text-amber-300 hover:text-amber-200 transition"
@@ -1557,6 +1561,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             {/* Top action buttons row: UP | DOWN | NO BID */}
             <div className="grid grid-cols-3 gap-2">
               <button
+                hidden={readOnly}
                 type="button"
                 onClick={handleBidUp}
                 disabled={!canAdjustPrice}
@@ -1571,6 +1576,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               </button>
 
               <button
+                hidden={readOnly}
                 type="button"
                 onClick={handleBidDown}
                 disabled={!canAdjustPrice}
@@ -1585,6 +1591,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               </button>
 
               <button
+                hidden={readOnly}
                 type="button"
                 onClick={() => handleNoBid()}
                 disabled={status !== "active" || !displayActiveAP || busyAction}
@@ -1599,6 +1606,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             {/* Compact red SUBMIT button + right-aligned pick manually link */}
             <div>
               <button
+                hidden={readOnly}
                 type="button"
                 onClick={handleSubmit}
                 disabled={
@@ -1613,7 +1621,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               </button>
 
               <div className="flex items-center justify-between mt-1">
-                <label className="inline-flex items-center gap-1.5 text-[10px] text-white/80 cursor-pointer">
+                <label hidden={readOnly} className="inline-flex items-center gap-1.5 text-[10px] text-white/80 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={autoAdvance}
@@ -1730,6 +1738,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                     </div>
 
                     <button
+                      hidden={readOnly}
                       type="button"
                       onClick={handleOpenEditBid}
                       disabled={!displayActiveAP}
@@ -1786,8 +1795,8 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             </div>
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline text-[9px] text-white/45">AUTO ROTATES</span>
-              <button type="button" onClick={() => navigateTeamStrip(-1)} aria-label="Previous teams" className="flex h-6 w-7 items-center justify-center rounded bg-white/10 text-sm font-bold text-white hover:bg-white/20">‹</button>
-              <button type="button" onClick={() => navigateTeamStrip(1)} aria-label="Next teams" className="flex h-6 w-7 items-center justify-center rounded bg-white/10 text-sm font-bold text-white hover:bg-white/20">›</button>
+              {!readOnly && <button type="button" onClick={() => navigateTeamStrip(-1)} aria-label="Previous teams" className="flex h-6 w-7 items-center justify-center rounded bg-white/10 text-sm font-bold text-white hover:bg-white/20">‹</button>}
+              {!readOnly && <button type="button" onClick={() => navigateTeamStrip(1)} aria-label="Next teams" className="flex h-6 w-7 items-center justify-center rounded bg-white/10 text-sm font-bold text-white hover:bg-white/20">›</button>}
             </div>
           </div>
         )}
@@ -2159,13 +2168,23 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                 <div className="relative isolate flex min-h-0 h-full flex-1 flex-row gap-3">
                   <nav className="flex w-40 shrink-0 flex-col gap-2 overflow-y-auto border-r border-slate-700 pr-3" aria-label="Select team squad">
                     {store.teams.map((team) => (
-                      <button
-                        key={team.id}
-                        onClick={() => setSelectedSquadTeamId(team.id)}
-                        className={`w-full shrink-0 rounded-lg px-3 py-3 text-left text-sm font-extrabold ${selectedSquadTeamId === team.id ? "bg-amber-400 text-slate-950" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}`}
-                      >
-                        {team.name}
-                      </button>
+                      {readOnly ? (
+                        <div
+                          key={team.id}
+                          aria-current={selectedSquadTeamId === team.id ? "true" : undefined}
+                          className={`w-full shrink-0 rounded-lg px-3 py-3 text-left text-sm font-extrabold ${selectedSquadTeamId === team.id ? "bg-amber-400 text-slate-950" : "bg-slate-800 text-slate-300"}`}
+                        >
+                          {team.name}
+                        </div>
+                      ) : (
+                        <button
+                          key={team.id}
+                          onClick={() => setSelectedSquadTeamId(team.id)}
+                          className={`w-full shrink-0 rounded-lg px-3 py-3 text-left text-sm font-extrabold ${selectedSquadTeamId === team.id ? "bg-amber-400 text-slate-950" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}`}
+                        >
+                          {team.name}
+                        </button>
+                      )}
                     ))}
                   </nav>
                   {(() => {
