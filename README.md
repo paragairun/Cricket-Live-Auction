@@ -376,3 +376,17 @@ For questions or support, please contact the repository maintainers.
 [Report Bug](https://github.com/AuctionApp/cricket-auction/issues) · [Request Feature](https://github.com/AuctionApp/cricket-auction/issues)
 
 </div>
+
+
+## Local projector setup (no internet required during the auction)
+
+The auctioneer laptop runs the complete application and acts as the local server. The projector laptop only opens the read-only spectator page.
+
+1. On the host laptop, connect both laptops to the same Wi-Fi router or turn on the host laptop's mobile hotspot and connect the projector laptop to it.
+2. Start the app on the host laptop with `docker compose up -d`. The database, API, frontend and Nginx run locally.
+3. Find the host laptop's Wi-Fi / hotspot IPv4 address with `ipconfig` (Windows) or `ip addr` (Linux/macOS).
+4. Allow inbound TCP port **80** through the host laptop's firewall on the Private network.
+5. On the host laptop, open `http://localhost`. On the projector laptop, open `http://<HOST-LAN-IP>`, sign in with a spectator account and open the event's **Spectate** page.
+6. Put the spectator browser into full-screen mode (F11 on Windows). The screen follows the auctioneer's Welcome, Team Intro, Live Auction and Squad Overview stage selections in real time.
+
+No public internet connection is used between the two laptops. The host laptop must stay powered on with Docker services running. For a fully offline event, pre-pull/build the Docker images and install dependencies before arriving at the venue. Email delivery and cloud-hosted S3 media are optional external services; use local uploads and disable email-dependent workflows for an offline-only event.
