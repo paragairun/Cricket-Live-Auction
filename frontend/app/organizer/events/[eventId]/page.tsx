@@ -2234,7 +2234,7 @@ export default function OrganizerEventDetailPage() {
                     <div className="pt-2">
                       <button
                         type="button"
-                        className="btn-secondary"
+                        className="btn-primary"
                         onClick={saveSettings}
                         disabled={savingSettings}
                       >
