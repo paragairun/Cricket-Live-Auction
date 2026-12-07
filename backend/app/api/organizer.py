@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.deps import (
     EVENT_ADMIN,
+    EVENT_AUCTIONEER,
     EVENT_ORGANIZER,
     EventContext,
     get_current_user,
@@ -94,6 +95,7 @@ router = APIRouter(prefix="/organizer", tags=["organizer"])
 
 # Organizer or admin, scoped to the event in the path.
 SetupCtx = Depends(require_event_access(EVENT_ORGANIZER, EVENT_ADMIN))
+ReportCtx = Depends(require_event_access(EVENT_ORGANIZER, EVENT_AUCTIONEER, EVENT_ADMIN))
 
 
 async def _resolve_base_price(
@@ -880,7 +882,7 @@ def _squad_report_rows(teams):
 async def export_completed_squad_report(
     event_id: int,
     format: str = Query("xlsx", pattern="^(xlsx|pdf)$"),
-    ctx: EventContext = SetupCtx,
+    ctx: EventContext = ReportCtx,
     db: AsyncSession = Depends(get_db),
 ):
     """Download the final team/squad report after an auction is completed."""
