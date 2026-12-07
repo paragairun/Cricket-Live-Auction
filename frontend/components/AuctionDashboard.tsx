@@ -1507,7 +1507,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
           </div>
 
           {/* Center: PLAYERS X / XX + NO BID XX */}
-          <div className="flex items-center justify-end gap-8 pr-4">
+          <div className="flex items-center justify-end gap-8 pr-4 md:translate-x-[12vw]">
             <button
               type="button"
               onClick={() => setActiveDrawerTab("sold")}
