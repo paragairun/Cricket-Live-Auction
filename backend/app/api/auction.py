@@ -81,6 +81,10 @@ class PresentationStageUpdate(BaseModel):
     stage: Literal["welcome", "intro", "auction", "squads"]
     selected_team_id: int | None = None
 
+
+class PresentationDrawerUpdate(BaseModel):
+    drawer: Literal["none", "players", "no_bid"]
+
 # Operator-only dependency, reused across every mutating endpoint below.
 OperatorCtx = Depends(require_event_access(*AUCTION_OPERATORS))
 # Any authenticated user, with their event-scoped roles resolved.
@@ -141,6 +145,24 @@ async def update_presentation_stage(
         "stage": payload.stage,
         "selected_team_id": ctx.event.selected_squad_team_id,
     }
+
+
+@router.patch("/events/{event_id}/presentation-drawer")
+async def update_presentation_drawer(
+    event_id: int,
+    payload: PresentationDrawerUpdate,
+    ctx: EventContext = OperatorCtx,
+    db: AsyncSession = Depends(get_db),
+):
+    """Persist and broadcast the operator-opened Players / No Bid dialog."""
+    ctx.event.presentation_drawer = payload.drawer
+    await db.commit()
+    await manager.broadcast(event_id, {
+        "type": "presentation_drawer_changed",
+        "event_id": event_id,
+        "drawer": payload.drawer,
+    })
+    return {"event_id": event_id, "drawer": payload.drawer}
 
 
 @router.get("/events/{event_id}/summary")
