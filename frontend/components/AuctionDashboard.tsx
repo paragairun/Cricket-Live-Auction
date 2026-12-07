@@ -1929,16 +1929,17 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                       })()}
                     </div>
 
-                    <button
-                      hidden={readOnly}
-                      type="button"
-                      onClick={handleOpenEditBid}
-                      disabled={!displayActiveAP}
-                      title="Edit bid amount manually"
-                      className="absolute top-2 right-2 w-7 h-7 flex items-center justify-center text-xs text-white"
-                    >
-                      <span className="inline-block -scale-x-100">✎</span>
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={handleOpenEditBid}
+                        disabled={!displayActiveAP}
+                        title="Edit bid amount manually"
+                        className="absolute top-2 right-2 w-7 h-7 flex items-center justify-center text-xs text-white"
+                      >
+                        <span className="inline-block -scale-x-100">✎</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Lower tier: Solid Black (#000000) */}
