@@ -242,14 +242,6 @@ export default function AuctioneerPage() {
     syncState();
   }, [eid, hasAccess, syncState]);
 
-  // If the operator reconnects while the team introduction is in progress,
-  // restore that same presentation instead of jumping straight to the console.
-  useEffect(() => {
-    if (status === "active" && store.presentationStage === "intro") {
-      setShowTeamIntroduction(true);
-    }
-  }, [status, store.presentationStage]);
-
   // The spectator presentation follows the screen the auctioneer is
   // actually viewing. No separate projector controls are required.
   const desiredPresentationStage =
