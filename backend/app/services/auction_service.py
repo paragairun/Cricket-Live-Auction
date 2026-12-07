@@ -345,6 +345,7 @@ async def get_auction_state(event_id: int, db: AsyncSession) -> dict:
         "status": event.status,
         "presentation_stage": event.presentation_stage or "welcome",
         "selected_squad_team_id": event.selected_squad_team_id,
+        "presentation_drawer": event.presentation_drawer or "none",
         "scheduled_at": (
             event.scheduled_at.replace(tzinfo=timezone.utc).isoformat()
             if event.scheduled_at and event.scheduled_at.tzinfo is None
