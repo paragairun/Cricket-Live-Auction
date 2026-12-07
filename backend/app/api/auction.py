@@ -147,6 +147,24 @@ async def update_presentation_stage(
     }
 
 
+@router.patch("/events/{event_id}/presentation-drawer")
+async def update_presentation_drawer(
+    event_id: int,
+    payload: PresentationDrawerUpdate,
+    ctx: EventContext = OperatorCtx,
+    db: AsyncSession = Depends(get_db),
+):
+    """Persist and broadcast the operator-opened Players / No Bid dialog."""
+    ctx.event.presentation_drawer = payload.drawer
+    await db.commit()
+    await manager.broadcast(event_id, {
+        "type": "presentation_drawer_changed",
+        "event_id": event_id,
+        "drawer": payload.drawer,
+    })
+    return {"event_id": event_id, "drawer": payload.drawer}
+
+
 @router.get("/events/{event_id}/summary")
 async def get_summary(
     event_id: int,
