@@ -1732,16 +1732,18 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
 
             {/* Compact red SUBMIT button + right-aligned pick manually link */}
             <div>
-              <div className="col-span-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-white/10 bg-black/35 px-2 py-1.5 text-[9px] text-white/65">
-                <span><kbd className="rounded border border-white/25 px-1 text-white">↑</kbd>/<kbd className="rounded border border-white/25 px-1 text-white">↓</kbd> Bid</span>
-                <span><kbd className="rounded border border-white/25 px-1 text-white">←</kbd>/<kbd className="rounded border border-white/25 px-1 text-white">→</kbd> Team</span>
-                <span><kbd className="rounded border border-white/25 px-1 text-white">Enter</kbd> Submit</span>
-                <span><kbd className="rounded border border-white/25 px-1 text-white">N</kbd> No Bid</span>
-                <span><kbd className="rounded border border-white/25 px-1 text-white">E</kbd> Edit</span>
-                <span><kbd className="rounded border border-white/25 px-1 text-white">P</kbd> Pause/Resume</span>
-                <span><kbd className="rounded border border-white/25 px-1 text-white">Space</kbd> Next Player</span>
-                <span><kbd className="rounded border border-white/25 px-1 text-white">Esc</kbd> Close</span>
-              </div>
+              {!readOnly && (
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-white/10 bg-black/35 px-2 py-1.5 text-[9px] text-white/65">
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">↑</kbd>/<kbd className="rounded border border-white/25 px-1 text-white">↓</kbd> Bid</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">←</kbd>/<kbd className="rounded border border-white/25 px-1 text-white">→</kbd> Team</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">Enter</kbd> Submit</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">N</kbd> No Bid</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">E</kbd> Edit</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">P</kbd> Pause/Resume</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">Space</kbd> Next Player</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">Esc</kbd> Close</span>
+                </div>
+              )}
               <button
                 hidden={readOnly}
                 type="button"
