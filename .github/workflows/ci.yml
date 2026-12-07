@@ -40,6 +40,9 @@ jobs:
       - name: Run frontend unit tests
         working-directory: frontend
         run: npm test
+      - name: Diagnose TypeScript parsing
+        working-directory: frontend
+        run: npx tsc --noEmit --pretty false
       - name: Build frontend
         working-directory: frontend
         run: npm run build
