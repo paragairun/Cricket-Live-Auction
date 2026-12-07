@@ -53,7 +53,7 @@ export class AuctionSocket {
           loopbackConfigured = false;
         }
       }
-      if (!configured || (loopbackConfigured && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1")) {
+      if (!configured || (loopbackConfigured && (window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1" || window.location.port === "3000"))) {
         const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
         base = window.location.port === "3000"
           ? scheme + "//" + window.location.hostname + ":8000"
@@ -61,7 +61,7 @@ export class AuctionSocket {
       }
     }
     if (!base) base = "ws://localhost:8000";
-    base = base.replace(/\\/$/, "");
+    base = base.endsWith("/") ? base.slice(0, -1) : base;
     const endpoint = base.endsWith("/api/auction/ws")
       ? base + "/" + eventId
       : base + "/api/auction/ws/" + eventId;
