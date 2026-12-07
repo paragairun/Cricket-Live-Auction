@@ -1090,15 +1090,14 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     if (readOnly) return;
 
     const handleAuctionKeyDown = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      const isArrowKey = ["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key);
       if (
-        event.defaultPrevented ||
+        (event.defaultPrevented && !isArrowKey) ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey
       ) return;
-
-      const key = event.key.toLowerCase();
-      const isArrowKey = ["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key);
       if (event.repeat && !isArrowKey) return;
 
       const target = event.target;
@@ -1145,7 +1144,15 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             ? 0
             : (currentIndex + direction + eligibleBidTeams.length) %
               eligibleBidTeams.length;
-        setSelectedTeamId(eligibleBidTeams[nextIndex].id);
+        const nextTeam = eligibleBidTeams[nextIndex];
+        setSelectedTeamId(nextTeam.id);
+        const nextTeamIndex = store.teams.findIndex((team) => team.id === nextTeam.id);
+        if (nextTeamIndex >= 0 && store.teams.length > 6) {
+          setTeamStripPage(Math.floor(nextTeamIndex / 6));
+        }
+        teamStripProgressRef.current = 0;
+        setTeamStripProgress(0);
+        teamStripManualPauseUntil.current = Date.now() + 15000;
       } else if (key === "escape") {
         if (showEditBidModal) {
           event.preventDefault();
@@ -1984,6 +1991,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               const pursePrice = formatAuctionPrice(remainingPurse);
               const maxBidPrice = formatAuctionPrice(maxBid);
               const isLeading = !!displayActiveAP && displayActiveAP.current_bid_team_id === team.id;
+              const isSelected = selectedTeamId === team.id;
               // Clicking a team immediately places the next valid bid for it.
               // On the opening bid, use the player's base price.
               const teamClickBid = displayActiveAP
@@ -2006,7 +2014,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                     }
                   }}
                   title={disabled ? team.name : `Bid ₹${formatMoney(teamClickBid)} for ${team.name}`}
-                  className={`px-2.5 py-2 flex flex-col justify-between transition lg:col-span-1 ${isLeading ? "bg-amber-950/50 ring-1 ring-inset ring-amber-400" : disabled ? "opacity-75 cursor-default" : "cursor-pointer hover:bg-neutral-900"}`}
+                  className={`px-2.5 py-2 flex flex-col justify-between transition lg:col-span-1 ${isLeading ? "bg-amber-950/50 ring-1 ring-inset ring-amber-400" : isSelected ? "bg-cyan-950/50 ring-2 ring-inset ring-cyan-400" : disabled ? "opacity-75 cursor-default" : "cursor-pointer hover:bg-neutral-900"}`}
                 >
                   <div className="flex items-start gap-2 min-w-0">
                     <div className="w-8 h-8 shrink-0 flex items-center justify-center overflow-hidden">
@@ -2018,11 +2026,15 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-bold text-white truncate leading-tight">{team.name}</div>
                       <div className="text-[10px] text-white/75 tabular-nums leading-tight mt-0.5">{team.player_count}/{team.max_players} Players</div>
-                      {isLeading && (
+                      {isLeading ? (
                         <div className="mt-0.5 text-[9px] font-black uppercase tracking-wider text-amber-300">
                           Leading Bid
                         </div>
-                      )}
+                      ) : isSelected ? (
+                        <div className="mt-0.5 text-[9px] font-black uppercase tracking-wider text-cyan-300">
+                          Selected Team
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 mt-2 pt-1">
