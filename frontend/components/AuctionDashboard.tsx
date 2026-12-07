@@ -1409,7 +1409,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   }
 
   return (
-    <div aria-readonly={readOnly} onKeyDownCapture={preventReadOnlyInteraction} className={readOnly ? "pointer-events-none h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none" : "h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none"}>
+    <div className="h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none">
       {showTeamIntroduction && (
         <TeamIntroductionCeremony
           teams={store.teams}
