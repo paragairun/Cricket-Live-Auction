@@ -422,7 +422,7 @@ export default function SpectatePage() {
           </header>
           <div className="grid h-[calc(100%-7rem)] grid-cols-1 gap-4 overflow-hidden sm:grid-cols-2 xl:grid-cols-3">
             {store.teams.map((team) => {
-              const roster = (teamRosters[team.id] || []).filter((player) => player.player_id !== team.captain_id);
+              const roster = store.players\n                .filter((player) => player.status === "sold" && player.current_bid_team_id === team.id && player.player_id !== team.captain_id)\n                .map((player) => ({ player_id: player.player_id, sold_price: player.current_bid }));
               return (
                 <article key={team.id} className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.045] p-5">
                   <div className="mb-3 flex items-center gap-3">
