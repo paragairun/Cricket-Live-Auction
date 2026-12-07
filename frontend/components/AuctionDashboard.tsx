@@ -1044,14 +1044,50 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     ]
   );
 
+  // Always restart at the first eligible bidder when a new player reaches
+  // the block. Merely clearing selectedTeamId is not sufficient: React may
+  // first select a team for the previous lot, then keep it if it is also
+  // eligible for the new lot.
+  const eligibilityPlayerIdRef = useRef<number | null | undefined>(undefined);
   useEffect(() => {
+    const playerId = displayActiveAP?.id ?? null;
+    const playerChanged = eligibilityPlayerIdRef.current !== playerId;
+    eligibilityPlayerIdRef.current = playerId;
+
     const selectedIsEligible = eligibleBidTeams.some(
       (team) => team.id === selectedTeamId
     );
-    if (!selectedIsEligible) {
+    if (playerChanged || !selectedIsEligible) {
       setSelectedTeamId(eligibleBidTeams[0]?.id ?? null);
     }
-  }, [eligibleBidTeams, selectedTeamId]);
+  }, [displayActiveAP?.id, eligibleBidTeams, selectedTeamId]);
+
+  // Auctioneer keyboard shortcuts. Ignore typing/editing contexts so arrow
+  // keys remain usable in bid fields and other controls.
+  useEffect(() => {
+    if (readOnly || status !== "active") return;
+
+    const handleAuctionKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.closest("input, textarea, select, [contenteditable='true'], [role='textbox']"))
+      ) return;
+
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        void handleBidUp();
+      } else if (event.key === "ArrowDown") {
+        event.preventDefault();
+        void handleBidDown();
+      }
+    };
+
+    window.addEventListener("keydown", handleAuctionKeyDown);
+    return () => window.removeEventListener("keydown", handleAuctionKeyDown);
+  }, [readOnly, status, handleBidUp, handleBidDown]);
 
   const leadingTeam = displayActiveAP?.current_bid_team_id
     ? store.teams.find((t) => t.id === displayActiveAP.current_bid_team_id)
