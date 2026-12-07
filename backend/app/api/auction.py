@@ -18,6 +18,7 @@ Changed from 1.x:
 """
 import asyncio
 import logging
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -76,6 +77,9 @@ router = APIRouter(prefix="/auction", tags=["auction"])
 class AutoAdvanceUpdate(BaseModel):
     auto_advance: bool
 
+class PresentationStageUpdate(BaseModel):
+    stage: Literal["welcome", "intro", "auction", "squads"]
+
 # Operator-only dependency, reused across every mutating endpoint below.
 OperatorCtx = Depends(require_event_access(*AUCTION_OPERATORS))
 # Any authenticated user, with their event-scoped roles resolved.
@@ -103,6 +107,24 @@ async def get_state(
     db: AsyncSession = Depends(get_db),
 ):
     return await auction_service.get_auction_state(event_id, db)
+
+
+@router.patch("/events/{event_id}/presentation-stage")
+async def update_presentation_stage(
+    event_id: int,
+    payload: PresentationStageUpdate,
+    ctx: EventContext = OperatorCtx,
+    db: AsyncSession = Depends(get_db),
+):
+    """Persist and broadcast the operator-selected projector screen."""
+    ctx.event.presentation_stage = payload.stage
+    await db.commit()
+    await manager.broadcast(event_id, {
+        "type": "presentation_stage_changed",
+        "event_id": event_id,
+        "stage": payload.stage,
+    })
+    return {"event_id": event_id, "stage": payload.stage}
 
 
 @router.get("/events/{event_id}/summary")
