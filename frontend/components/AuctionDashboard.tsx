@@ -2168,7 +2168,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                 <div className="relative isolate flex min-h-0 h-full flex-1 flex-row gap-3">
                   <nav className="flex w-40 shrink-0 flex-col gap-2 overflow-y-auto border-r border-slate-700 pr-3" aria-label="Select team squad">
                     {store.teams.map((team) => (
-                      {readOnly ? (
+                      readOnly ? (
                         <div
                           key={team.id}
                           aria-current={selectedSquadTeamId === team.id ? "true" : undefined}
