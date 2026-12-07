@@ -1734,8 +1734,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             {/* Operator-only bidding controls */}
             {!readOnly && (
               <div className="grid grid-cols-3 gap-2">
-              <button
-                hidden={readOnly}
+                <button
                 type="button"
                 onClick={handleBidUp}
                 disabled={!canAdjustPrice}
@@ -1749,10 +1748,9 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                 </span>
               </button>
 
-              <button
-                hidden={readOnly}
-                type="button"
-                onClick={handleBidDown}
+                <button
+                  type="button"
+                  onClick={handleBidDown}
                 disabled={!canAdjustPrice}
                 className="bg-black/90 hover:bg-black disabled:opacity-100 border border-white/25 px-2 py-1.5 text-center transition flex flex-col items-center justify-center"
               >
@@ -1764,17 +1762,16 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                 </span>
               </button>
 
-              <button
-                hidden={readOnly}
-                type="button"
-                onClick={() => handleNoBid()}
+                <button
+                  type="button"
+                  onClick={() => handleNoBid()}
                 disabled={status !== "active" || !displayActiveAP || busyAction}
                 className="bg-black/90 hover:bg-black disabled:opacity-100 border border-white/25 px-2 py-1.5 text-center transition flex flex-col items-center justify-center"
               >
                 <span className="text-sm font-black uppercase tracking-wide text-white leading-tight">
                   ⊘ NO BID
                 </span>
-              </button>
+                </button>
               </div>
             )}
 
@@ -1810,12 +1807,12 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               <div className="flex items-center justify-between mt-1">
                 {!readOnly && (
                   <label className="inline-flex items-center gap-1.5 text-[10px] text-white/80 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={autoAdvance}
-                    onChange={(e) => void handleToggleAutoAdvance(e.target.checked)}
-                    className="accent-amber-300 w-3 h-3"
-                  />
+                    <input
+                      type="checkbox"
+                      checked={autoAdvance}
+                      onChange={(e) => void handleToggleAutoAdvance(e.target.checked)}
+                      className="accent-amber-300 w-3 h-3"
+                    />
                     <span>Auto-advance</span>
                   </label>
                 )}
