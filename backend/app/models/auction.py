@@ -190,6 +190,10 @@ class AuctionEvent(Base):
     status: Mapped[AuctionStatus] = mapped_column(
         EnumString(AuctionStatus, length=20), default=AuctionStatus.draft
     )
+    # Operator-controlled screen mirrored to projector/spectator clients.
+    presentation_stage: Mapped[str] = mapped_column(
+        String(20), default="welcome", server_default="welcome", nullable=False
+    )
     allowed_domains: Mapped[list[str]] = mapped_column(StringList, default=list)
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata", nullable=False)

@@ -41,8 +41,31 @@ export class AuctionSocket {
   private hasConnectedBefore = false;
 
   constructor(eventId: number, token: string, handlers: AuctionSocketHandlers) {
-    const base = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000";
-    this.url = `${base}/api/auction/ws/${eventId}?token=${encodeURIComponent(token)}`;
+    const configured = process.env.NEXT_PUBLIC_WS_URL;
+    let base = configured || "";
+    if (typeof window !== "undefined") {
+      let loopbackConfigured = false;
+      if (configured) {
+        try {
+          const host = new URL(configured).hostname;
+          loopbackConfigured = host === "localhost" || host === "127.0.0.1";
+        } catch {
+          loopbackConfigured = false;
+        }
+      }
+      if (!configured || (loopbackConfigured && (window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1" || window.location.port === "3000"))) {
+        const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
+        base = window.location.port === "3000"
+          ? scheme + "//" + window.location.hostname + ":8000"
+          : scheme + "//" + window.location.host;
+      }
+    }
+    if (!base) base = "ws://localhost:8000";
+    base = base.endsWith("/") ? base.slice(0, -1) : base;
+    const endpoint = base.endsWith("/api/auction/ws")
+      ? base + "/" + eventId
+      : base + "/api/auction/ws/" + eventId;
+    this.url = endpoint + "?token=" + encodeURIComponent(token);
     this.handlers = handlers;
   }
 

@@ -109,7 +109,7 @@ Remove-ExistingService $FrontendService
 & $Nssm install $BackendService $venvPython
 if ($LASTEXITCODE -ne 0) { throw "NSSM could not install $BackendService." }
 Invoke-Checked $Nssm @("set", $BackendService, "AppDirectory", $BackendDir) $ProjectRoot
-Invoke-Checked $Nssm @("set", $BackendService, "AppParameters", "-m uvicorn app.main:app --host 127.0.0.1 --port $BackendPort") $ProjectRoot
+Invoke-Checked $Nssm @("set", $BackendService, "AppParameters", "-m uvicorn app.main:app --host 0.0.0.0 --port $BackendPort") $ProjectRoot
 Invoke-Checked $Nssm @("set", $BackendService, "Description", "Cricket Auction Platform - FastAPI Backend") $ProjectRoot
 Invoke-Checked $Nssm @("set", $BackendService, "Start", "SERVICE_AUTO_START") $ProjectRoot
 Invoke-Checked $Nssm @("set", $BackendService, "AppStdout", (Join-Path $BackendDir "backend.log")) $ProjectRoot
@@ -122,7 +122,7 @@ $nextCli = Join-Path $FrontendDir "node_modules\next\dist\bin\next"
 & $Nssm install $FrontendService $node
 if ($LASTEXITCODE -ne 0) { throw "NSSM could not install $FrontendService." }
 Invoke-Checked $Nssm @("set", $FrontendService, "AppDirectory", $FrontendDir) $ProjectRoot
-$nextParameters = '"' + $nextCli + '" start --hostname 127.0.0.1 --port ' + $FrontendPort
+$nextParameters = '"' + $nextCli + '" start --hostname 0.0.0.0 --port ' + $FrontendPort
 Invoke-Checked $Nssm @("set", $FrontendService, "AppParameters", $nextParameters) $ProjectRoot
 Invoke-Checked $Nssm @("set", $FrontendService, "Description", "Cricket Auction Platform - Next.js Frontend") $ProjectRoot
 Invoke-Checked $Nssm @("set", $FrontendService, "Start", "SERVICE_AUTO_START") $ProjectRoot
@@ -131,6 +131,13 @@ Invoke-Checked $Nssm @("set", $FrontendService, "AppStderr", (Join-Path $Fronten
 Invoke-Checked $Nssm @("set", $FrontendService, "AppRotateFiles", "1") $ProjectRoot
 Invoke-Checked $Nssm @("set", $FrontendService, "AppRotateBytes", "10485760") $ProjectRoot
 Invoke-Checked $Nssm @("set", $FrontendService, "AppRestartDelay", "3000") $ProjectRoot
+
+Write-Step "Allowing same-subnet LAN access"
+foreach ($ruleName in @("Cricket Auction LAN Frontend", "Cricket Auction LAN Backend")) {
+    Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+}
+New-NetFirewallRule -DisplayName "Cricket Auction LAN Frontend" -Direction Inbound -Action Allow -Protocol TCP -LocalPort $FrontendPort -RemoteAddress LocalSubnet -Profile Any | Out-Null
+New-NetFirewallRule -DisplayName "Cricket Auction LAN Backend" -Direction Inbound -Action Allow -Protocol TCP -LocalPort $BackendPort -RemoteAddress LocalSubnet -Profile Any | Out-Null
 
 Write-Step "Starting services"
 & $Nssm start $BackendService
@@ -161,7 +168,9 @@ try {
 }
 Write-Host ""
 Write-Host "Installation steps completed." -ForegroundColor Green
-Write-Host "Open: http://localhost:$FrontendPort"
+Write-Host "Open locally: http://localhost:$FrontendPort"
+Write-Host "For a second laptop, use http://<HOST-LAN-IP>:$FrontendPort (same Wi-Fi/hotspot)."
+Write-Host "LAN firewall access is restricted to the local subnet."
 Write-Host "Backend API health: http://localhost:$BackendPort/api/health"
 Write-Host "Services: $BackendService, $FrontendService"
 Write-Host "NSSM is bundled with this project; no separate NSSM download is required."

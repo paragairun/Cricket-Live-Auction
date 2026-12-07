@@ -8,6 +8,7 @@ import { useAuctionStore, remainingSeconds } from "@/store/auction";
 import { AuctionSocket } from "@/lib/ws";
 import brandLogo from "@/asset/Logo Png (3).png";
 import { formatInTimeZone } from "@/lib/timezone";
+import TeamIntroductionCeremony from "@/components/TeamIntroductionCeremony";
 
 interface CompletedSummary {
   highest_bid_player: { player_name: string; sold_price: number; team_name: string } | null;
@@ -52,7 +53,7 @@ export default function SpectatePage() {
   const [historySort, setHistorySort] = useState<"price-desc" | "price-asc" | "name">("price-desc");
   const [teamFilter, setTeamFilter] = useState<string>("all");
 
-  const [eventMeta, setEventMeta] = useState<{ name: string; description: string | null; scheduled_at: string | null; timezone: string; logo: string | null } | null>(null);
+  const [eventMeta, setEventMeta] = useState<{ name: string; description: string | null; scheduled_at: string | null; timezone: string; logo: string | null; background_image: string | null } | null>(null);
   const [lastShownAuctionPlayerId, setLastShownAuctionPlayerId] = useState<number | null>(null);
   const [completedSummary, setCompletedSummary] = useState<CompletedSummary | null>(null);
   const [viewerCount, setViewerCount] = useState<number>(0);
@@ -72,6 +73,7 @@ export default function SpectatePage() {
       activePlayerId: data.active_player_id,
       teams: data.teams || [],
       players: data.players || [],
+      presentation_stage: data.presentation_stage || "welcome",
     });
     if (data.active_player_id) {
       setLastShownAuctionPlayerId(data.active_player_id);
@@ -83,6 +85,7 @@ export default function SpectatePage() {
         scheduled_at: eventRes.data.scheduled_at ?? null,
         timezone: eventRes.data.timezone || "Asia/Kolkata",
         logo: eventRes.data.logo ?? null,
+        background_image: eventRes.data.background_image ?? null,
       });
     }
     if (teamRes.data) {
@@ -250,6 +253,9 @@ export default function SpectatePage() {
           case "auction_completed":
             useAuctionStore.getState().setFullState({ status: "completed" });
             break;
+          case "presentation_stage_changed":
+            useAuctionStore.getState().setPresentationStage(msg.stage);
+            break;
           case "viewer_count":
             setViewerCount(msg.count as number);
             break;
@@ -379,7 +385,76 @@ export default function SpectatePage() {
   ) : null;
 
   return (
-    <div className="h-screen bg-gray-950 flex flex-col">
+    <div className="h-screen bg-gray-950 flex flex-col cursor-none select-none pointer-events-none" onContextMenu={(event) => event.preventDefault()}>
+      {store.presentationStage === "welcome" ? (
+        <div className="relative flex-1 flex flex-col items-center justify-center overflow-hidden bg-[#07090e] px-8 text-center">
+          {eventMeta?.background_image && <div className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: `url("${eventMeta.background_image}")` }} />}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,rgba(180,112,26,0.28),transparent_55%),linear-gradient(135deg,#080b12_0%,#10151f_55%,#08090d_100%)]" />
+          <div className="relative z-10 max-w-6xl">
+            {eventMeta?.logo ? <img src={eventMeta.logo} alt="" className="mx-auto mb-8 h-36 w-36 object-contain" /> : <div className="mb-8 text-8xl">🏆</div>}
+            <p className="mb-4 text-sm font-bold uppercase tracking-[0.45em] text-amber-300">Welcome to the auction</p>
+            <h1 className="text-5xl sm:text-7xl lg:text-8xl font-black uppercase tracking-tight text-white">{eventMeta?.name || "Auction"}</h1>
+            {eventMeta?.description && <p className="mx-auto mt-6 max-w-4xl text-xl sm:text-2xl text-amber-100/90">{eventMeta.description}</p>}
+            {eventMeta?.scheduled_at && <p className="mt-8 text-lg font-semibold text-white/70">{formatInTimeZone(eventMeta.scheduled_at, eventMeta.timezone, { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" })}</p>}
+          </div>
+          <div className="absolute bottom-6 text-[10px] uppercase tracking-[0.35em] text-white/35">Live Auction Presentation</div>
+        </div>
+      ) : store.presentationStage === "intro" ? (
+        <TeamIntroductionCeremony
+          teams={store.teams}
+          playerDetails={Object.fromEntries(store.players.map((player) => [player.player_id, {
+            player_id: player.player_id,
+            name: playerNames[player.player_id] || player.name || `Player #${player.player_id}`,
+            profile_photo: playerPhotos[player.player_id] || player.profile_photo || null,
+          }]))}
+          audio={null}
+          onComplete={() => {}}
+        />
+      ) : store.presentationStage === "squads" ? (
+        <div className="flex-1 overflow-hidden bg-[#07090e] p-5 sm:p-8">
+          <header className="mb-6 flex items-end justify-between border-b border-white/10 pb-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.35em] text-amber-300">Final Team Line-ups</p>
+              <h1 className="mt-2 text-4xl sm:text-5xl font-black text-white">Squad Overview</h1>
+              <p className="mt-1 text-sm text-white/45">{eventMeta?.name || "Auction"}</p>
+            </div>
+            <div className="text-right text-sm text-white/60">{store.teams.length} Teams</div>
+          </header>
+          <div className="grid h-[calc(100%-7rem)] grid-cols-1 gap-4 overflow-hidden sm:grid-cols-2 xl:grid-cols-3">
+            {store.teams.map((team) => {
+              const roster = store.players
+                .filter((player) => player.status === "sold" && player.current_bid_team_id === team.id && player.player_id !== team.captain_id)
+                .map((player) => ({ player_id: player.player_id, sold_price: player.current_bid }));
+              return (
+                <article key={team.id} className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.045] p-5">
+                  <div className="mb-3 flex items-center gap-3">
+                    {team.logo ? <img src={team.logo} alt="" className="h-12 w-12 rounded-xl object-contain" /> : <div className="h-12 w-12 rounded-xl bg-white/10" />}
+                    <div className="min-w-0 flex-1">
+                      <h2 className="truncate text-xl font-black text-white">{team.name}</h2>
+                      <p className="text-xs text-amber-200/80">Captain: {team.captain_name || "Not assigned"}</p>
+                    </div>
+                  </div>
+                  <div className="mb-3 grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-black/30 p-2"><p className="text-lg font-bold text-white">{team.player_count}</p><p className="text-[9px] uppercase text-white/40">Squad</p></div>
+                    <div className="rounded-lg bg-black/30 p-2"><p className="text-lg font-bold text-amber-300">₹{team.spent.toLocaleString("en-IN")}</p><p className="text-[9px] uppercase text-white/40">Spent</p></div>
+                    <div className="rounded-lg bg-black/30 p-2"><p className="text-lg font-bold text-emerald-300">₹{team.remaining.toLocaleString("en-IN")}</p><p className="text-[9px] uppercase text-white/40">Purse Left</p></div>
+                  </div>
+                  <div className="min-h-0 flex-1 space-y-2 overflow-hidden">
+                    {roster.map((player) => (
+                      <div key={player.player_id} className="flex items-center justify-between rounded-lg bg-black/25 px-3 py-2">
+                        <span className="truncate text-sm font-semibold text-white/85">{playerNames[player.player_id] || `Player #${player.player_id}`}</span>
+                        <span className="ml-3 shrink-0 text-xs font-bold text-amber-200">₹{player.sold_price.toLocaleString("en-IN")}</span>
+                      </div>
+                    ))}
+                    {roster.length === 0 && <p className="py-4 text-center text-sm text-white/35">No auction purchases</p>}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <>
       {rtmBanner}
       {/* Header */}
       <header className="bg-gray-900 border-b border-gray-800 px-8 py-4 flex items-center justify-between">
@@ -862,6 +937,8 @@ export default function SpectatePage() {
             </div>
         </aside>
       </div>
+        </>
+      )}
     </div>
   );
 }

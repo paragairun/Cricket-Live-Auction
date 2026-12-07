@@ -14,7 +14,29 @@
  */
 import axios, { AxiosError, AxiosRequestConfig } from "axios";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
+function resolveApiUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL;
+  if (typeof window === "undefined") return configured || "http://localhost:8000/api";
+  if (configured) {
+    try {
+      const parsed = new URL(configured, window.location.origin);
+      const isLoopback = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+      if (isLoopback && (window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1" || window.location.port === "3000")) {
+        return window.location.port === "3000"
+          ? window.location.protocol + "//" + window.location.hostname + ":8000/api"
+          : "/api";
+      }
+      return configured;
+    } catch {
+      return configured;
+    }
+  }
+  return window.location.port === "3000"
+    ? window.location.protocol + "//" + window.location.hostname + ":8000/api"
+    : "/api";
+}
+
+const API_URL = resolveApiUrl();
 
 export const api = axios.create({
   baseURL: API_URL,
