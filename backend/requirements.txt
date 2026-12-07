@@ -14,6 +14,7 @@ aiofiles==23.2.1
 httpx>=0.27.0
 boto3==1.34.131
 openpyxl==3.1.5
+reportlab>=4.2.0
 
 # ── Test and local-development dependencies ──────────────────────────────────
 # These were imported by tests/conftest.py but absent from this file, so the
