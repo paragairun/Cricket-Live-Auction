@@ -912,13 +912,13 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   const canAdjustPrice = !!displayActiveAP;
 
   const handleNoBid = async () => {
-    if (!displayActiveAP) return;
-    if (displayActiveAP.current_bid_team_id) {
-      const ok = confirm(
-        "A team currently holds a bid. Are you sure you want to mark this player NO BID?"
-      );
-      if (!ok) return;
-    }
+    if (!displayActiveAP || busyAction) return;
+    const ok = confirm(
+      displayActiveAP.current_bid_team_id
+        ? "A team currently holds a bid. Mark this player NO BID and cancel the leading bid?"
+        : "Mark this player NO BID?"
+    );
+    if (!ok) return;
     setBusyAction(true);
     try {
       await postIdempotent(`/auction/events/${eid}/hammer`);
@@ -933,7 +933,14 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   };
 
   const handleSubmit = async () => {
-    if (!displayActiveAP?.current_bid_team_id) return;
+    if (!displayActiveAP?.current_bid_team_id || busyAction) return;
+    const leadingTeamName =
+      store.teams.find((team) => team.id === displayActiveAP.current_bid_team_id)?.name ??
+      "the leading team";
+    const ok = confirm(
+      `Confirm sale of ${displayActiveAP.name ?? playerDetails[displayActiveAP.player_id]?.name ?? "this player"} to ${leadingTeamName} for ₹${formatMoney(displayActiveAP.current_bid)}?`
+    );
+    if (!ok) return;
     setBusyAction(true);
     try {
       // The hammer response is authoritative. Do not use a potentially stale
@@ -1044,14 +1051,127 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     ]
   );
 
+  // Always restart at the first eligible bidder when a new player reaches
+  // the block. Merely clearing selectedTeamId is not sufficient: React may
+  // first select a team for the previous lot, then keep it if it is also
+  // eligible for the new lot.
+  const eligibilityPlayerIdRef = useRef<number | null | undefined>(undefined);
   useEffect(() => {
+    const playerId = displayActiveAP?.id ?? null;
+    const playerChanged = eligibilityPlayerIdRef.current !== playerId;
+    eligibilityPlayerIdRef.current = playerId;
+
     const selectedIsEligible = eligibleBidTeams.some(
       (team) => team.id === selectedTeamId
     );
-    if (!selectedIsEligible) {
+    if (playerChanged || !selectedIsEligible) {
       setSelectedTeamId(eligibleBidTeams[0]?.id ?? null);
     }
-  }, [eligibleBidTeams, selectedTeamId]);
+  }, [displayActiveAP?.id, eligibleBidTeams, selectedTeamId]);
+
+  // Auctioneer keyboard shortcuts. Ignore typing/editing contexts and
+  // focused controls so native text editing and button activation still work.
+  useEffect(() => {
+    if (readOnly) return;
+
+    const handleAuctionKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
+      ) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "escape") {
+        if (showEditBidModal) {
+          event.preventDefault();
+          setShowEditBidModal(false);
+        } else if (activeDrawerTab !== "none") {
+          event.preventDefault();
+          setActiveDrawerTab("none");
+        }
+        return;
+      }
+
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        if (
+          target.isContentEditable ||
+          target.closest(
+            "input, textarea, select, [contenteditable='true'], [role='textbox'], button, a, [role='button']"
+          )
+        ) return;
+      }
+
+      if (status === "active" && key === "arrowup") {
+        event.preventDefault();
+        if (!busyAction) void handleBidUp();
+      } else if (status === "active" && key === "arrowdown") {
+        event.preventDefault();
+        if (!busyAction) void handleBidDown();
+      } else if (status === "active" && key === "enter") {
+        event.preventDefault();
+        if (!busyAction) void handleSubmit();
+      } else if (status === "active" && key === "n") {
+        event.preventDefault();
+        if (!busyAction) void handleNoBid();
+      } else if (status === "active" && key === "e") {
+        event.preventDefault();
+        if (!busyAction) handleOpenEditBid();
+      } else if (key === "p" && (status === "active" || status === "paused")) {
+        event.preventDefault();
+        if (!busyAction) {
+          if (status === "active") void pauseAuction();
+          else void startAuction();
+        }
+      } else if (status === "active" && key === " " && !displayActiveAP) {
+        const nextPlayer = pendingPlayers[0];
+        if (nextPlayer && !busyAction) {
+          event.preventDefault();
+          void handlePickPlayer(nextPlayer.id);
+        }
+      } else if (
+        status === "active" &&
+        (key === "arrowleft" || key === "arrowright") &&
+        eligibleBidTeams.length > 0
+      ) {
+        event.preventDefault();
+        const currentIndex = eligibleBidTeams.findIndex(
+          (team) => team.id === selectedTeamId
+        );
+        const direction = key === "arrowright" ? 1 : -1;
+        const nextIndex =
+          currentIndex < 0
+            ? 0
+            : (currentIndex + direction + eligibleBidTeams.length) %
+              eligibleBidTeams.length;
+        setSelectedTeamId(eligibleBidTeams[nextIndex].id);
+      }
+    };
+
+    window.addEventListener("keydown", handleAuctionKeyDown);
+    return () => window.removeEventListener("keydown", handleAuctionKeyDown);
+  }, [
+    readOnly,
+    status,
+    busyAction,
+    showEditBidModal,
+    activeDrawerTab,
+    displayActiveAP,
+    pendingPlayers,
+    eligibleBidTeams,
+    selectedTeamId,
+    handleBidUp,
+    handleBidDown,
+    handleSubmit,
+    handleNoBid,
+    handleOpenEditBid,
+    pauseAuction,
+    startAuction,
+    handlePickPlayer,
+  ]);
 
   const leadingTeam = displayActiveAP?.current_bid_team_id
     ? store.teams.find((t) => t.id === displayActiveAP.current_bid_team_id)
@@ -1121,6 +1241,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     teamStripManualPauseUntil.current = Date.now() + 15000;
   };
 
+
   if (checkingAccess) {
     return (
       <div className="h-[100dvh] w-full bg-[#000000] flex items-center justify-center text-amber-300 font-bold tracking-wider uppercase text-sm">
@@ -1160,7 +1281,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   // transition and the live console is only revealed after it completes.
   if (status !== "active" && !showTeamIntroduction) {
     return (
-      <div aria-readonly={readOnly} style={readOnly ? { pointerEvents: "none" } : undefined} onClickCapture={(event) => { if (readOnly) { event.preventDefault(); event.stopPropagation(); } }} onKeyDownCapture={(event) => { if (readOnly) { event.preventDefault(); event.stopPropagation(); } }} className="relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white">
+      <div aria-readonly={readOnly} onClickCapture={(event) => { if (readOnly) { event.preventDefault(); event.stopPropagation(); } }} className={readOnly ? "pointer-events-none relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white" : "relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white"}>
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,rgba(180,112,26,0.22),transparent_55%),linear-gradient(135deg,#080b12_0%,#10151f_55%,#08090d_100%)]" />
         {resolvedBgUrl && (
           <div
@@ -1186,7 +1307,6 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             <div className="text-center">
               <div className="mx-auto mb-3 w-24 h-24 sm:w-32 sm:h-32 rounded-3xl border border-amber-300/25 bg-black/35 shadow-[0_20px_80px_rgba(0,0,0,0.45)] flex items-center justify-center overflow-hidden">
                 {eventLogo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={eventLogo} alt={eventName + " logo"} className="w-full h-full object-contain" />
                 ) : (
                   <div className="text-5xl sm:text-6xl font-black tracking-tight text-amber-300/80">
@@ -1280,7 +1400,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   }
 
   return (
-    <div aria-readonly={readOnly} style={readOnly ? { pointerEvents: "none" } : undefined} onClickCapture={(event) => { if (readOnly) { event.preventDefault(); event.stopPropagation(); } }} onKeyDownCapture={(event) => { if (readOnly) { event.preventDefault(); event.stopPropagation(); } }} className="h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none">
+    <div aria-readonly={readOnly} onClickCapture={(event) => { if (readOnly) { event.preventDefault(); event.stopPropagation(); } }} onKeyDownCapture={(event) => { if (readOnly) { event.preventDefault(); event.stopPropagation(); } }} className={readOnly ? "pointer-events-none h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none" : "h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none"}>
       {showTeamIntroduction && (
         <TeamIntroductionCeremony
           teams={store.teams}
@@ -1612,6 +1732,18 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
 
             {/* Compact red SUBMIT button + right-aligned pick manually link */}
             <div>
+              {!readOnly && (
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-white/10 bg-black/35 px-2 py-1.5 text-[9px] text-white/65">
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">↑</kbd>/<kbd className="rounded border border-white/25 px-1 text-white">↓</kbd> Bid</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">←</kbd>/<kbd className="rounded border border-white/25 px-1 text-white">→</kbd> Team</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">Enter</kbd> Submit</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">N</kbd> No Bid</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">E</kbd> Edit</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">P</kbd> Pause/Resume</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">Space</kbd> Next Player</span>
+                  <span><kbd className="rounded border border-white/25 px-1 text-white">Esc</kbd> Close</span>
+                </div>
+              )}
               <button
                 hidden={readOnly}
                 type="button"
@@ -2194,7 +2326,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                         >
                           {team.name}
                         </button>
-                      )}
+                      )
                     ))}
                   </nav>
                   {(() => {

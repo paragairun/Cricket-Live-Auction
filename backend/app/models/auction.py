@@ -194,6 +194,8 @@ class AuctionEvent(Base):
     presentation_stage: Mapped[str] = mapped_column(
         String(20), default="welcome", server_default="welcome", nullable=False
     )
+    # Team currently shown in the shared Squad Overview projector stage.
+    selected_squad_team_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     allowed_domains: Mapped[list[str]] = mapped_column(StringList, default=list)
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata", nullable=False)

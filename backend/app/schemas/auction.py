@@ -60,6 +60,8 @@ class AuctionEventOut(BaseModel):
     organizer_id: Optional[int]
     auctioneer_id: Optional[int]
     status: AuctionStatus
+    presentation_stage: str = "welcome"
+    selected_squad_team_id: Optional[int] = None
     allowed_domains: list[str]
     scheduled_at: Optional[datetime]
     timezone: str = "Asia/Kolkata"
