@@ -196,6 +196,10 @@ class AuctionEvent(Base):
     )
     # Team currently shown in the shared Squad Overview projector stage.
     selected_squad_team_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Operator-opened Players / No Bid drawer mirrored to spectator clients.
+    presentation_drawer: Mapped[str] = mapped_column(
+        String(20), default="none", server_default="none", nullable=False
+    )
     allowed_domains: Mapped[list[str]] = mapped_column(StringList, default=list)
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata", nullable=False)
