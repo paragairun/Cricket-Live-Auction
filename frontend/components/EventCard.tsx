@@ -110,10 +110,10 @@ export default function EventCard({ event }: { event: EventCard }) {
   const initialsBg = getInitialsBgColor(event.name);
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-gray-900 to-[#0c111b] shadow-[0_16px_45px_rgba(0,0,0,.18)] transition-all duration-200 hover:-translate-y-1 hover:border-amber-400/35 hover:shadow-[0_24px_60px_rgba(0,0,0,.35)]">
+    <div className="group relative bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden hover:border-amber-500/40 transition-all hover:shadow-lg hover:shadow-amber-500/5 flex flex-col">
       {/* Hero section with logo/initials */}
       <div
-        className={`relative h-32 overflow-hidden bg-gradient-to-br ${statusCfg.bg} cursor-pointer`}
+        className={`relative h-28 bg-gradient-to-br ${statusCfg.bg} cursor-pointer`}
         onClick={() => router.push(primaryAction.href)}
       >
         {/* Logo or Initials */}
@@ -150,11 +150,11 @@ export default function EventCard({ event }: { event: EventCard }) {
 
       {/* Content section */}
       <div
-        className="flex flex-1 cursor-pointer flex-col px-5 pb-4 pt-5"
+        className="p-4 flex-1 flex flex-col cursor-pointer"
         onClick={() => router.push(primaryAction.href)}
       >
         {/* Event name */}
-        <h3 className="mb-1 truncate text-center text-base font-extrabold leading-snug tracking-tight text-white transition-colors group-hover:text-amber-300">
+        <h3 className="font-bold text-base leading-snug text-center truncate group-hover:text-amber-400 transition-colors mb-1">
           {event.name}
         </h3>
 
@@ -177,7 +177,7 @@ export default function EventCard({ event }: { event: EventCard }) {
         )}
 
         {/* Stats row */}
-        <div className="mb-3 flex items-center justify-center gap-5 border-y border-white/[0.06] py-3 text-xs text-gray-400">
+        <div className="flex items-center justify-center gap-3 text-xs text-gray-500 mb-3">
           <span className="flex items-center gap-1">
             <span>🏟️</span>
             <span>{event.team_count}</span>
@@ -212,7 +212,7 @@ export default function EventCard({ event }: { event: EventCard }) {
         </div>
 
         {/* Primary CTA */}
-        <div className="mt-auto border-t border-white/[0.07] pt-3">
+        <div className="mt-auto pt-2 border-t border-gray-800">
           <button
             className="w-full text-xs font-medium text-amber-400 hover:text-amber-300 py-2 flex items-center justify-center gap-1 group-hover:gap-2 transition-all"
             onClick={(e) => { e.stopPropagation(); router.push(primaryAction.href); }}
@@ -269,6 +269,6 @@ export default function EventCard({ event }: { event: EventCard }) {
           )}
         </div>
       )}
-    </article>
+    </div>
   );
 }
