@@ -1,15 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import faviconPng from "@/asset/Favi PNG.png";
 
 export const metadata: Metadata = {
   title: "Auction",
   description: "Live auction platform for team building events",
-  icons: {
-    icon: [{ url: faviconPng.src, type: "image/png" }],
-    shortcut: [{ url: faviconPng.src, type: "image/png" }],
-    apple: [{ url: faviconPng.src, type: "image/png" }],
-  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
