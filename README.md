@@ -385,7 +385,7 @@ The auctioneer laptop runs the complete application and acts as the local server
 1. On the host laptop, connect both laptops to the same Wi-Fi router or turn on the host laptop's mobile hotspot and connect the projector laptop to it.
 2. Start the app on the host laptop with `docker compose up -d`. The database, API, frontend and Nginx run locally.
 3. Find the host laptop's Wi-Fi / hotspot IPv4 address with `ipconfig` (Windows) or `ip addr` (Linux/macOS).
-4. Allow inbound TCP port **80** through the host laptop's firewall on the Private network.
+4. Allow inbound TCP port **80** through the host laptop firewall, limited to the local subnet. In elevated PowerShell: `New-NetFirewallRule -DisplayName "Cricket Auction LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80 -RemoteAddress LocalSubnet -Profile Any`.
 5. On the host laptop, open `http://localhost`. On the projector laptop, open `http://<HOST-LAN-IP>`, sign in with a spectator account and open the event's **Spectate** page.
 6. Put the spectator browser into full-screen mode (F11 on Windows). The screen follows the auctioneer's Welcome, Team Intro, Live Auction and Squad Overview stage selections in real time.
 
