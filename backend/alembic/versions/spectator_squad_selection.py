@@ -1,7 +1,7 @@
 """Persist the selected team in the shared Squad Overview presentation.
 
 Revision ID: spectator_squad_selection
-Revises: projector_presentation_stage, default_event_timezone
+Revises: projector_presentation_stage
 """
 from typing import Sequence, Union
 
