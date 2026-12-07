@@ -10,11 +10,11 @@ import {
   PlayerCategory,
 } from "@/store/auction";
 import { AuctionSocket } from "@/lib/ws";
-import { useFitText } from "@/lib/useFitText";
 import { incrementFor } from "@/lib/bidRules";
 import { formatAuctionPrice } from "@/lib/formatAuctionPrice";
 import { getMinimumAuctionBasePrice, getRemainingAuctionReserveSlots } from "@/lib/auctionPurse";
 import TeamIntroductionCeremony from "@/components/TeamIntroductionCeremony";
+import AuctionPlayerShowcase from "@/components/AuctionPlayerShowcase";
 import { createTeamIntroAudioController, type TeamIntroAudioController } from "@/components/teamIntroductionAudio";
 
 interface PlayerDetail {
@@ -973,11 +973,6 @@ export default function AuctioneerPage() {
     ? getCategoryObj(displayActiveAP.category_id)
     : undefined;
 
-  const nameRef = useFitText<HTMLHeadingElement>(16, 36, [
-    activeInfo?.name,
-    displayActiveAP?.player_id,
-  ]);
-
   const isOpeningBid = !!displayActiveAP && !displayActiveAP.current_bid_team_id;
   const activeBasePrice = displayActiveAP
     ? getEffectiveBasePrice(displayActiveAP)
@@ -1518,120 +1513,17 @@ export default function AuctioneerPage() {
         />
 
         <div className="relative z-10 mx-auto h-full w-full max-w-[1920px] grid grid-cols-1 lg:grid-cols-12 gap-2.5 px-5 py-3">
-          {/* LEFT ZONE: Player Showcase Card (Photo Placeholder) */}
+          {/* Shared player showcase used by the auctioneer and spectator screens. */}
           <div className="lg:col-span-6 min-h-0 flex flex-col justify-center">
             {saleCelebration ? (
-              <div className="bg-[#f4f4f2] text-[#111111] shadow-2xl overflow-hidden flex flex-col max-h-full w-full max-w-[460px] mx-auto lg:mx-0">
-                <div className="relative flex-1 min-h-0 bg-[#dcdcd8] overflow-hidden">
-                  {saleCelebration.playerPhoto && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={saleCelebration.playerPhoto} alt={saleCelebration.playerName} className="w-full h-full object-cover object-top" />
-                  )}
-                </div>
-                <div className="px-3.5 pt-2 pb-1.5 flex items-end gap-3 border-b border-neutral-300">
-                  <div className="shrink-0 flex flex-col items-center gap-0.5 pb-0.5">
-                    <span className="bg-[#f59e0b] text-white text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full">{saleCelebration.playerCategory || "EMERALD"}</span>
-                    <span className="text-[10px] font-bold text-neutral-600">SOLD</span>
-                  </div>
-                  <div className="min-w-0 flex-1 h-10 flex items-center">
-                    <h2 className="w-full font-black uppercase tracking-tight text-[#111111] leading-none truncate">{saleCelebration.playerName}</h2>
-                  </div>
-                </div>
-                <div className="grid grid-cols-4 px-3.5 py-2 text-center bg-[#f4f4f2]">
-                  <div><div className="text-[9px] font-bold uppercase tracking-wider text-neutral-600">AGE</div><div className="text-sm font-black text-[#111111] tabular-nums">{saleCelebration.playerAge ?? "—"}</div></div>
-                  <div><div className="text-[9px] font-bold uppercase tracking-wider text-neutral-600">BAT</div><div className="text-sm font-black text-[#111111] tabular-nums">{saleCelebration.battingRating ?? "—"}</div></div>
-                  <div><div className="text-[9px] font-bold uppercase tracking-wider text-neutral-600">BALL</div><div className="text-sm font-black text-[#111111] tabular-nums">{saleCelebration.bowlingRating ?? "—"}</div></div>
-                  <div><div className="text-[9px] font-bold uppercase tracking-wider text-neutral-600">FIELD</div><div className="text-sm font-black text-[#111111] tabular-nums">{saleCelebration.fieldingRating ?? "—"}</div></div>
-                </div>
-              </div>
+              <AuctionPlayerShowcase name={saleCelebration.playerName} photo={saleCelebration.playerPhoto} category={saleCelebration.playerCategory} age={saleCelebration.playerAge} battingRating={saleCelebration.battingRating} bowlingRating={saleCelebration.bowlingRating} fieldingRating={saleCelebration.fieldingRating} sold />
             ) : displayActiveAP ? (
-              <div className="bg-[#f4f4f2] text-[#111111] shadow-2xl overflow-hidden flex flex-col max-h-full w-full max-w-[460px] mx-auto lg:mx-0">
-                {/* Player photo placeholder */}
-                <div className="relative flex-1 min-h-0 bg-[#dcdcd8] overflow-hidden">
-                  {activeInfo?.profile_photo && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={activeInfo.profile_photo}
-                      alt={activeInfo.name || "Player"}
-                      className="w-full h-full object-cover object-top"
-                    />
-                  )}
-                </div>
-
-                {/* Metadata + Player Name row */}
-                <div className="px-3.5 pt-2 pb-1.5 flex items-end gap-3 border-b border-neutral-300">
-                  <div className="shrink-0 flex flex-col items-center gap-0.5 pb-0.5">
-                    <span className="bg-[#f59e0b] text-white text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full">
-                      {activeCategory ? activeCategory.name : "EMERALD"}
-                    </span>
-                    <span className="text-[10px] font-bold text-neutral-600 tabular-nums">
-                      #{displayActiveAP.player_id}
-                    </span>
-                  </div>
-
-                  <div className="min-w-0 flex-1 h-10 flex items-center">
-                    <h2
-                      ref={nameRef}
-                      className="w-full font-black uppercase tracking-tight text-[#111111] leading-none truncate"
-                    >
-                      {activeInfo?.name || `PLAYER #${displayActiveAP.player_id}`}
-                    </h2>
-                  </div>
-                </div>
-
-                {/* 4-column stats: AGE | BAT | BALL | FIELD */}
-                <div className="grid grid-cols-4 px-3.5 py-2 text-center bg-[#f4f4f2]">
-                  <div>
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-neutral-600">
-                      AGE
-                    </div>
-                    <div className="text-sm font-black text-[#111111] tabular-nums">
-                      {activeInfo?.age ?? "24"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-neutral-600">
-                      BAT
-                    </div>
-                    <div className="text-sm font-black text-[#111111] tabular-nums">
-                      {activeInfo?.batting_rating ?? "7.5"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-neutral-600">
-                      BALL
-                    </div>
-                    <div className="text-sm font-black text-[#111111] tabular-nums">
-                      {activeInfo?.bowling_rating ?? "7.5"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-neutral-600">
-                      FIELD
-                    </div>
-                    <div className="text-sm font-black text-[#111111] tabular-nums">
-                      {activeInfo?.fielding_rating ?? "7.5"}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <AuctionPlayerShowcase name={activeInfo?.name || `PLAYER #${displayActiveAP.player_id}`} photo={activeInfo?.profile_photo} category={activeCategory?.name} playerId={displayActiveAP.player_id} age={activeInfo?.age ?? 24} battingRating={activeInfo?.batting_rating ?? "7.5"} bowlingRating={activeInfo?.bowling_rating ?? "7.5"} fieldingRating={activeInfo?.fielding_rating ?? "7.5"} />
             ) : (
               <div className="bg-black/45 border border-white/20 p-6 text-center max-w-[460px] w-full mx-auto lg:mx-0">
-                  <p className="text-lg font-black uppercase tracking-wide text-amber-300">
-                    {status === "active"
-                      ? "NO PLAYER ON THE BLOCK"
-                      : status === "completed"
-                      ? "AUCTION COMPLETED"
-                      : "AUCTION READY / PAUSED"}
-                  </p>
-                  <p className="text-xs text-white/80 mt-1.5">
-                    {status === "active"
-                      ? autoAdvance
-                        ? "Bringing next player up..."
-                        : "Click 'pick manually' on the right to select a player."
-                      : "Click START in the top-right header to begin."}
-                  </p>
-                </div>
+                <p className="text-lg font-black uppercase tracking-wide text-amber-300">{status === "active" ? "NO PLAYER ON THE BLOCK" : status === "completed" ? "AUCTION COMPLETED" : "AUCTION READY / PAUSED"}</p>
+                <p className="text-xs text-white/80 mt-1.5">{status === "active" ? (autoAdvance ? "Bringing next player up..." : "Click 'pick manually' on the right to select a player.") : "Click START in the top-right header to begin."}</p>
+              </div>
             )}
           </div>
 
