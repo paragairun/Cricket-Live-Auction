@@ -793,6 +793,27 @@ function PlayersTab({
     }
   };
 
+  const exportSquadReport = async (format: "xlsx" | "pdf") => {
+    setExporting(true);
+    try {
+      const res = await api.get(`/organizer/events/${eventId}/squad-report?format=${format}`, {
+        responseType: "blob",
+      });
+      const url = URL.createObjectURL(res.data as Blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `auction-squad-report-${eventId}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e: unknown) {
+      onToast("err", describeError(e).message);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const statusChip = (player: EventPlayer) => {
     const status = player.status ?? "pending";
     const map: Record<string, string> = {
@@ -852,6 +873,26 @@ function PlayersTab({
         >
           {exporting ? "Exporting…" : "Export XLSX"}
         </button>
+        {eventStatus === "completed" && (
+          <>
+            <button
+              type="button"
+              onClick={() => exportSquadReport("xlsx")}
+              disabled={exporting}
+              className="btn-primary px-4 py-2 text-sm disabled:opacity-50"
+            >
+              Squad Report XLSX
+            </button>
+            <button
+              type="button"
+              onClick={() => exportSquadReport("pdf")}
+              disabled={exporting}
+              className="btn-primary px-4 py-2 text-sm disabled:opacity-50"
+            >
+              Squad Report PDF
+            </button>
+          </>
+        )}
       </div>
 
       {/* Roster */}
