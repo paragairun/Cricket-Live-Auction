@@ -944,6 +944,11 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
       selectFirstTeam();
       setJustSoldPlayerId(null);
       useAuctionStore.getState().markPlayerUnsold(displayActiveAP.id);
+      // Advance immediately after a no-bid outcome instead of waiting for
+      // the background timer. Respect the event's manual-progression setting.
+      if (autoAdvance) {
+        await handleRandomNext({ silent: true });
+      }
     } catch (e: unknown) {
       alert(describeError(e).message || "Error marking no bid");
     } finally {
