@@ -1051,23 +1051,19 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     ]
   );
 
-  // Always restart at the first eligible bidder when a new player reaches
-  // the block. Merely clearing selectedTeamId is not sufficient: React may
-  // first select a team for the previous lot, then keep it if it is also
-  // eligible for the new lot.
+  // Select the first eligible bidder only when a new player reaches the
+  // block. Changes to the eligible-team list during bidding must not move
+  // the operator's current selection.
   const eligibilityPlayerIdRef = useRef<number | null | undefined>(undefined);
   useEffect(() => {
     const playerId = displayActiveAP?.id ?? null;
     const playerChanged = eligibilityPlayerIdRef.current !== playerId;
     eligibilityPlayerIdRef.current = playerId;
 
-    const selectedIsEligible = eligibleBidTeams.some(
-      (team) => team.id === selectedTeamId
-    );
-    if (playerChanged || !selectedIsEligible) {
+    if (playerChanged) {
       setSelectedTeamId(eligibleBidTeams[0]?.id ?? null);
     }
-  }, [displayActiveAP?.id, eligibleBidTeams, selectedTeamId]);
+  }, [displayActiveAP?.id, eligibleBidTeams]);
 
   // Auctioneer keyboard shortcuts. Ignore typing/editing contexts and
   // focused controls so native text editing and button activation still work.
