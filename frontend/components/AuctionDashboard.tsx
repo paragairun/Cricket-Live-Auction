@@ -1290,7 +1290,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   // transition and the live console is only revealed after it completes.
   if (status !== "active" && !showTeamIntroduction) {
     return (
-      <div aria-readonly={readOnly} style={readOnly ? { pointerEvents: "none" } : undefined} onClickCapture={preventReadOnlyInteraction} onKeyDownCapture={preventReadOnlyInteraction} className="relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white">
+      <div aria-readonly={readOnly} onKeyDownCapture={preventReadOnlyInteraction} className={readOnly ? "pointer-events-none relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white" : "relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white"}>
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,rgba(180,112,26,0.22),transparent_55%),linear-gradient(135deg,#080b12_0%,#10151f_55%,#08090d_100%)]" />
         {resolvedBgUrl && (
           <div
@@ -1410,7 +1410,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   }
 
   return (
-    <div aria-readonly={readOnly} style={readOnly ? { pointerEvents: "none" } : undefined} onClickCapture={preventReadOnlyInteraction} onKeyDownCapture={preventReadOnlyInteraction} className="h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none">
+    <div aria-readonly={readOnly} onKeyDownCapture={preventReadOnlyInteraction} className={readOnly ? "pointer-events-none h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none" : "h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none"}>
       {showTeamIntroduction && (
         <TeamIntroductionCeremony
           teams={store.teams}
