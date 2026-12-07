@@ -129,7 +129,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     setLocalActiveDrawerTab(tab);
     if (readOnly) return;
     const drawer = tab === "sold" ? "players" : tab === "unsold" ? "no_bid" : "none";
-    void api.patch(\`/auction/events/\${eid}/presentation-drawer\`, { drawer }).catch(() => {});
+    void api.patch("/auction/events/" + eid + "/presentation-drawer", { drawer }).catch(() => {});
   }, [eid, readOnly]);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<number | "all">("all");
   const [selectedSquadTeamId, setSelectedSquadTeamId] = useState<number | null>(null);
