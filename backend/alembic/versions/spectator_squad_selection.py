@@ -9,10 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "spectator_squad_selection"
-down_revision: Union[str, Sequence[str], None] = (
-    "projector_presentation_stage",
-    "default_event_timezone",
-)
+down_revision: Union[str, Sequence[str], None] = "projector_presentation_stage"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
