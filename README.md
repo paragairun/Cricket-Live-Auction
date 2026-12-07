@@ -22,7 +22,9 @@ Experience the thrill of live player auctions — perfect for office cricket lea
 - **Multi-Role System** — Admin, Organizer, Auctioneer, Captain, Player, Spectator
 - **Smart Timer** — Auto-resets on bids, configurable duration
 - **Live Dashboard** — Track budgets, rosters, and bid history in real-time
-- **Spectator Mode** — Projector-ready full-screen view for audiences
+- **Automatic Team Highlighting** — Highlights the first eligible bidding team when each new player comes up, then keeps that selection stable throughout the bidding for that player
+- **Synchronized Spectator Panels** — The Players and No Bid panels open and close in sync with the auctioneer dashboard; spectator screens remain read-only
+- **Spectator Mode** — Projector-ready, read-only dashboard that mirrors the auctioneer's live screen and presentation stage
 - **Email Invitations** — Automated invites via AWS SES (or configure your own SMTP)
 - **Player Profiles** — Photo uploads with skill ratings
 - **Secure Auth** — JWT-based authentication with magic link support
@@ -253,7 +255,7 @@ To use an external PostgreSQL (e.g., AWS RDS, Supabase, Neon):
 | **Auctioneer** | Start/pause auction, pick players, hammer sales, finish event |
 | **Captain** | Place bids, view budget & roster, bookmark players |
 | **Player** | Complete profile (photo, ratings), view personal dashboard |
-| **Spectator** | Watch live auction, view standings and history |
+| **Spectator** | View the same live auction presentation as the auctioneer in read-only mode, including Players and No Bid panels, standings and history |
 
 ---
 
@@ -288,6 +290,31 @@ To use an external PostgreSQL (e.g., AWS RDS, Supabase, Neon):
 
 ---
 
+## Auctioneer and Spectator Display
+
+The auctioneer and spectator routes use the same dashboard presentation. The spectator screen is read-only: it cannot place bids, change auction state, select teams, or operate auction controls. It follows the auctioneer's presentation stages — Welcome, Team Intro, Live Auction and Squad Overview — and mirrors the currently selected squad team.
+
+When the auctioneer opens or closes the **Players** or **No Bid** panel, the spectator display mirrors that panel. This presentation state is persisted for the event and broadcast to connected spectator screens, so a spectator joining or reconnecting while a panel is open receives the current view.
+
+For faster auction operation, the auctioneer can use these keyboard shortcuts:
+
+| Key | Action |
+|-----|--------|
+| `↑` / `↓` | Increase / decrease the current bid |
+| `←` / `→` | Cycle through eligible bidding teams |
+| `Enter` | Submit a sale (confirmation required) |
+| `N` | Mark the player No Bid (confirmation required) |
+| `E` | Open the bid editor |
+| `P` | Pause / resume the auction |
+| `Space` | Bring up the next pending player when no player is active |
+| `Esc` | Close the bid editor or active panel |
+
+The first eligible team is highlighted automatically for each new player. The highlight does not jump to another team if eligibility changes while that player's bidding is in progress; the auctioneer can still change the team manually.
+
+The browser tab intentionally has no visible favicon.
+
+---
+
 ## WebSocket Events
 
 Connect to: `ws://your-domain/api/auction/ws/{eventId}?token=<jwt>`
@@ -302,6 +329,8 @@ Connect to: `ws://your-domain/api/auction/ws/{eventId}?token=<jwt>`
 | `auction_paused` | Auctioneer paused the auction |
 | `auction_resumed` | Auctioneer resumed the auction |
 | `auction_completed` | Auction finished |
+| `presentation_stage_changed` | Auctioneer changed the shared presentation stage or selected squad team |
+| `presentation_drawer_changed` | Auctioneer opened or closed the Players / No Bid panel |
 
 ---
 
