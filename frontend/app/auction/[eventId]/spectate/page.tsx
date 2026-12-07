@@ -67,6 +67,7 @@ export default function SpectatePage() {
     teamName: string;
     teamLogo?: string | null;
     soldPrice: number;
+    playerId: number;
   } | null>(null);
   const saleCelebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -78,13 +79,14 @@ export default function SpectatePage() {
       api.get(`/auction/events/${eid}/viewer-stats`).catch(() => ({ data: null })),
     ]);
     const data = stateRes.data;
+    // Keep the spectator's Zustand snapshot aligned with the auction API
+    // schema, including no_timer and the absolute countdown deadline.
     store.setFullState({
-      eventId: eid,
-      status: data.status,
-      timer: data.timer || 0,
-      activePlayerId: data.active_player_id,
-      teams: data.teams || [],
-      players: data.players || [],
+      ...data,
+      event_id: eid,
+      active_auction_player_id:
+        data.active_auction_player_id ?? data.active_player_id ?? null,
+      no_timer: Boolean(data.no_timer),
       presentation_stage: data.presentation_stage || "welcome",
     });
     if (data.active_player_id) {
@@ -226,6 +228,7 @@ export default function SpectatePage() {
               teamName: msg.sold_to_team_name || winningTeam?.name || "Winning Team",
               teamLogo: winningTeam?.logo || null,
               soldPrice: Number(msg.sold_price || 0),
+              playerId: soldPlayer?.player_id ?? msg.player_id ?? 0,
             });
             saleCelebrationTimerRef.current = setTimeout(() => {
               setSaleCelebration(null);
@@ -556,15 +559,15 @@ export default function SpectatePage() {
               <section className="flex min-h-0 flex-col justify-center lg:col-span-6">
                 {displayAP ? (
                   <AuctionPlayerShowcase
-                    name={playerNames[displayAP.player_id] || displayAP.name || `PLAYER #${displayAP.player_id}`}
-                    photo={playerPhotos[displayAP.player_id] || displayAP.profile_photo}
-                    category={playerRatings[displayAP.player_id]?.category || "EMERALD"}
+                    name={saleCelebration?.playerName || playerNames[displayAP.player_id] || displayAP.name || `PLAYER #${displayAP.player_id}`}
+                    photo={playerPhotos[saleCelebration?.playerId ?? displayAP.player_id] || displayAP.profile_photo}
+                    category={playerRatings[saleCelebration?.playerId ?? displayAP.player_id]?.category || "EMERALD"}
                     playerId={displayAP.player_id}
-                    age={playerRatings[displayAP.player_id]?.age ?? "—"}
-                    battingRating={playerRatings[displayAP.player_id]?.batting_rating ?? "—"}
-                    bowlingRating={playerRatings[displayAP.player_id]?.bowling_rating ?? "—"}
-                    fieldingRating={playerRatings[displayAP.player_id]?.fielding_rating ?? "—"}
-                    sold={displayAP.status === "sold"}
+                    age={playerRatings[saleCelebration?.playerId ?? displayAP.player_id]?.age ?? "—"}
+                    battingRating={playerRatings[saleCelebration?.playerId ?? displayAP.player_id]?.batting_rating ?? "—"}
+                    bowlingRating={playerRatings[saleCelebration?.playerId ?? displayAP.player_id]?.bowling_rating ?? "—"}
+                    fieldingRating={playerRatings[saleCelebration?.playerId ?? displayAP.player_id]?.fielding_rating ?? "—"}
+                    sold={Boolean(saleCelebration) || displayAP.status === "sold"}
                   />
                 ) : (
                   <div className="mx-auto w-full max-w-[460px] border border-white/20 bg-black/45 p-8 text-center">
@@ -588,10 +591,14 @@ export default function SpectatePage() {
                   </div>
                 </div>
 
-                {displayAP?.status === "sold" ? (
-                  <div className="border border-emerald-300/40 bg-emerald-950/75 px-5 py-4 text-center">
-                    <p className="text-3xl font-black uppercase tracking-wider text-emerald-300">SOLD</p>
-                    <p className="mt-1 text-sm font-semibold text-white">{playerNames[displayAP.player_id] || displayAP.name || "Player"} · {getTeamName(displayAP.current_bid_team_id)} · ₹{displayAP.current_bid.toLocaleString("en-IN")}</p>
+                {saleCelebration || displayAP?.status === "sold" ? (
+                  <div className="sold-panel-rise border border-amber-300/50 bg-gradient-to-r from-amber-700 via-yellow-600 to-amber-700 px-5 py-4 text-center shadow-[0_0_24px_rgba(255,193,7,0.35)]">
+                    <p className="sold-banner-pop text-4xl font-black italic uppercase tracking-wider text-white">SOLD!</p>
+                    <div className="mt-2 flex items-center justify-center gap-3">
+                      {saleCelebration?.teamLogo && <img src={saleCelebration.teamLogo} alt="" className="h-9 w-9 object-contain" />}
+                      <p className="text-sm font-black text-white">{saleCelebration?.teamName || getTeamName(displayAP.current_bid_team_id)} · ₹{(saleCelebration?.soldPrice ?? displayAP.current_bid).toLocaleString("en-IN")}</p>
+                    </div>
+                    <style>{`@keyframes sold-banner-pop { 0% { opacity: 0; transform: translateY(12px) scale(.8); } 70% { opacity: 1; transform: translateY(-2px) scale(1.04); } 100% { opacity: 1; transform: none; } } .sold-banner-pop { animation: sold-banner-pop .7s ease-out both; } .sold-panel-rise { animation: sold-banner-pop .55s ease-out both; } @media (prefers-reduced-motion: reduce) { .sold-banner-pop, .sold-panel-rise { animation: none !important; } }`}</style>
                   </div>
                 ) : displayAP?.status === "unsold" ? (
                   <div className="border border-red-300/40 bg-red-950/75 px-5 py-4 text-center">
