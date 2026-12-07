@@ -1464,7 +1464,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                   <button
                     hidden={readOnly}
                     onClick={() => {
-                      const amount = parseInt(rtmRaiseAmount, 10);}
+                      const amount = parseInt(rtmRaiseAmount, 10);
                       if (!Number.isFinite(amount)) {
                         setActionError("Enter the raised amount");
                         return;
