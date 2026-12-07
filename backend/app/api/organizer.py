@@ -842,7 +842,7 @@ def _squad_report_rows(teams):
         roster = []
         if captain and not captain_is_purchase:
             row = {
-                "team": team.name, "player": captain.name, "role": "Captain",
+                "team": team.name, "player_id": captain.id, "player": captain.name, "role": "Captain",
                 "age": captain.age, "batting": captain.batting_rating,
                 "bowling": captain.bowling_rating, "fielding": captain.fielding_rating,
                 "overall": round((captain.batting_rating + captain.bowling_rating + captain.fielding_rating) / 3, 2),
@@ -857,7 +857,7 @@ def _squad_report_rows(teams):
                 continue
             is_captain = player.id == team.captain_id
             row = {
-                "team": team.name, "player": player.name, "role": "Captain" if is_captain else "Player",
+                "team": team.name, "player_id": player.id, "player": player.name, "role": "Captain" if is_captain else "Player",
                 "age": player.age, "batting": player.batting_rating,
                 "bowling": player.bowling_rating, "fielding": player.fielding_rating,
                 "overall": round((player.batting_rating + player.bowling_rating + player.fielding_rating) / 3, 2),
@@ -900,11 +900,7 @@ async def export_completed_squad_report(
     )
     categories = {category.id: category for category in categories_result.scalars().all()}
     for row in player_rows:
-        registration = registrations.get(next(
-            (tp.player_id for team_data in team_rows for tp in (team_data["team"].players or [])
-             if tp.player and tp.player.name == row["player"] and team_data["team"].name == row["team"]),
-            -1,
-        ))
+        registration = registrations.get(row["player_id"])
         if registration:
             row["base_price"] = registration.base_price
             category = categories.get(registration.category_id)
