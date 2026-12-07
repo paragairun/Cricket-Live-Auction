@@ -943,7 +943,8 @@ async def export_completed_squad_report(
             sheet.freeze_panes = sheet.freeze_panes or "A2"
             if sheet.max_row >= 1 and sheet.title in ("Team Summary", "Player Details"):
                 sheet.auto_filter.ref = sheet.dimensions
-            for cell in sheet[1]:
+            header_row = 5 if sheet.title not in ("Team Summary", "Player Details") else 1
+            for cell in sheet[header_row]:
                 cell.font = Font(bold=True, color="FFFFFF")
                 cell.fill = PatternFill("solid", fgColor="1F2937")
                 cell.alignment = Alignment(horizontal="center")
