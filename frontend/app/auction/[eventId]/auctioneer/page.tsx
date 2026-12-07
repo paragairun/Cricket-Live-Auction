@@ -69,6 +69,10 @@ export default function AuctioneerPage() {
   >({});
 
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
+  const selectFirstTeam = () => {
+    setSelectedTeamId(useAuctionStore.getState().teams[0]?.id ?? null);
+  };
+
   const [teamStripPage, setTeamStripPage] = useState(0);
   const [teamStripProgress, setTeamStripProgress] = useState(0);
   const teamStripProgressRef = useRef(0);
@@ -150,7 +154,7 @@ export default function AuctioneerPage() {
         await postIdempotent(`/auction/events/${eid}/next-player`, {
           auction_player_id: null,
         });
-        setSelectedTeamId(null);
+        selectFirstTeam();
         setJustSoldPlayerId(null);
         // The player_up WebSocket message is emitted before this request
         // completes. Avoid a second full-roster fetch on the hot path.
@@ -330,7 +334,7 @@ export default function AuctioneerPage() {
               msg.deadline_epoch ?? null,
               msg.server_time
             );
-            setSelectedTeamId(null);
+            selectFirstTeam();
             break;
 
           case "sale_reversed":
@@ -387,7 +391,7 @@ export default function AuctioneerPage() {
               msg.sold_to_team_id ?? null,
               msg.sold_price
             );
-            setSelectedTeamId(null);
+            selectFirstTeam();
             void api.get(`/auction/events/${eid}/teams`).then(({ data }) => {
               const rosters: Record<number, { player_id: number; sold_price: number }[]> = {};
               data.forEach((team: { id: number; players?: { player_id: number; sold_price: number }[] }) => {
@@ -402,14 +406,14 @@ export default function AuctioneerPage() {
             setJustSoldPlayerId(null);
             clearSaleCelebration();
             useAuctionStore.getState().markPlayerUnsold(msg.auction_player_id);
-            setSelectedTeamId(null);
+            selectFirstTeam();
             break;
 
           case "player_pulled":
             setJustSoldPlayerId(null);
             clearSaleCelebration();
             useAuctionStore.getState().markPlayerUnsold(msg.auction_player_id);
-            setSelectedTeamId(null);
+            selectFirstTeam();
             break;
 
           case "auction_paused":
@@ -660,7 +664,7 @@ export default function AuctioneerPage() {
     setBusyAction(true);
     try {
       await api.post(`/auction/events/${eid}/reset`);
-      setSelectedTeamId(null);
+      selectFirstTeam();
       setJustSoldPlayerId(null);
       await syncState();
     } catch (e: unknown) {
@@ -680,7 +684,7 @@ export default function AuctioneerPage() {
       await postIdempotent(`/auction/events/${eid}/next-player`, {
         auction_player_id: auctionPlayerId,
       });
-      setSelectedTeamId(null);
+      selectFirstTeam();
       setJustSoldPlayerId(null);
       setActiveDrawerTab("none");
       if (useAuctionStore.getState().connection !== "live") {
@@ -704,7 +708,7 @@ export default function AuctioneerPage() {
     setActionError(null);
     try {
       await api.post(`/auction/events/${eid}/players/${auctionPlayerId}/reverse-sale`);
-      setSelectedTeamId(null);
+      selectFirstTeam();
       setJustSoldPlayerId(null);
       setActiveDrawerTab("none");
       if (useAuctionStore.getState().connection !== "live") await syncState();
@@ -733,7 +737,7 @@ export default function AuctioneerPage() {
         .applyBid(displayActiveAP.id, amount, teamId, displayActiveAP.version + 1);
       // The accepted bid is now the source of truth; remove the temporary
       // selection so only the actual leading team remains highlighted.
-      setSelectedTeamId(null);
+      selectFirstTeam();
     } catch (e: unknown) {
       const info = describeError(e);
       setActionError(
@@ -751,7 +755,7 @@ export default function AuctioneerPage() {
     if (!displayActiveAP) return;
     const isOpening = !displayActiveAP.current_bid_team_id;
     if (selectedTeamId == null && isOpening) {
-      setActionError("Select a team before increasing the bid.");
+      setActionError("No team can afford the opening bid for this player.");
       return;
     }
     const activeBase = getEffectiveBasePrice(displayActiveAP);
@@ -861,7 +865,7 @@ export default function AuctioneerPage() {
     setBusyAction(true);
     try {
       await postIdempotent(`/auction/events/${eid}/hammer`);
-      setSelectedTeamId(null);
+      selectFirstTeam();
       setJustSoldPlayerId(null);
       useAuctionStore.getState().markPlayerUnsold(displayActiveAP.id);
     } catch (e: unknown) {
@@ -881,7 +885,7 @@ export default function AuctioneerPage() {
       const soldTeamId = hammerResponse.data?.sold_to_team_id ?? null;
       const soldPrice =
         hammerResponse.data?.sold_price ?? displayActiveAP.current_bid;
-      setSelectedTeamId(null);
+      selectFirstTeam();
       if (soldTeamId) {
         setJustSoldPlayerId(displayActiveAP.id);
         useAuctionStore
@@ -964,6 +968,37 @@ export default function AuctioneerPage() {
       : (isOpeningBid ? activeBasePrice : displayActiveAP.current_bid) +
         currentIncrement
     : 0;
+
+  // A default team must be able to place the next valid bid, not merely have
+  // a positive purse. getTeamMaxBid includes squad-size and minimum-player
+  // purse reservations, matching the auctioneer's Max Bid display.
+  const eligibleBidTeams = useMemo(
+    () =>
+      !displayActiveAP
+        ? store.teams
+        : store.teams.filter(
+            (team) =>
+              team.player_count < team.max_players &&
+              getTeamMaxBid(team) >= (isOpeningBid ? activeBasePrice : nextBidAmount)
+          ),
+    [
+      store.teams,
+      displayActiveAP?.id,
+      isOpeningBid,
+      activeBasePrice,
+      nextBidAmount,
+      getTeamMaxBid,
+    ]
+  );
+
+  useEffect(() => {
+    const selectedIsEligible = eligibleBidTeams.some(
+      (team) => team.id === selectedTeamId
+    );
+    if (!selectedIsEligible) {
+      setSelectedTeamId(eligibleBidTeams[0]?.id ?? null);
+    }
+  }, [eligibleBidTeams, selectedTeamId]);
 
   const leadingTeam = displayActiveAP?.current_bid_team_id
     ? store.teams.find((t) => t.id === displayActiveAP.current_bid_team_id)
