@@ -243,6 +243,17 @@ export default function AuctioneerPage() {
     syncState();
   }, [eid, hasAccess, syncState]);
 
+  // Re-open the same intro stage after an operator refresh/reconnect.
+  useEffect(() => {
+    if (store.presentationStage === "intro") {
+      setShowTeamIntroduction(true);
+    } else {
+      setShowTeamIntroduction(false);
+      teamIntroAudio?.stop();
+      setTeamIntroAudio(null);
+    }
+  }, [store.presentationStage]);
+
   useEffect(() => {
     if (!hasAccess || status === "completed") return;
     const token = localStorage.getItem("token") || "";
