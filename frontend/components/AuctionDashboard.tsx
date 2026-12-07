@@ -1272,6 +1272,9 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
           playerDetails={playerDetails}
           audio={teamIntroAudio}
           onComplete={() => {
+            // Spectators stay on the introduction stage until the auctioneer
+            // changes the shared presentation stage.
+            if (readOnly) return;
             setShowTeamIntroduction(false);
             setTeamIntroAudio(null);
           }}
