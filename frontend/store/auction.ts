@@ -106,6 +106,7 @@ export interface Nomination {
 interface AuctionState {
   eventId: number | null;
   presentationStage: "welcome" | "intro" | "auction" | "squads";
+  presentationDrawer: "none" | "players" | "no_bid";
   status: string;
   activePlayerId: number | null;
   noTimer: boolean;
@@ -171,6 +172,7 @@ export function remainingSeconds(
 export const useAuctionStore = create<AuctionState>((set, get) => ({
   eventId: null,
   presentationStage: "welcome",
+  presentationDrawer: "none",
   status: "draft",
   activePlayerId: null,
   noTimer: false,
@@ -192,6 +194,7 @@ export const useAuctionStore = create<AuctionState>((set, get) => ({
     set((prev) => ({
       eventId: payload.event_id ?? prev.eventId,
       presentationStage: payload.presentation_stage ?? prev.presentationStage,
+      presentationDrawer: payload.presentation_drawer ?? prev.presentationDrawer,
       status: payload.status ?? prev.status,
       activePlayerId:
         payload.active_auction_player_id !== undefined
