@@ -9,6 +9,7 @@ import { AuctionSocket } from "@/lib/ws";
 import brandLogo from "@/asset/Logo Png (3).png";
 import { formatInTimeZone } from "@/lib/timezone";
 import TeamIntroductionCeremony from "@/components/TeamIntroductionCeremony";
+import AuctionPlayerShowcase from "@/components/AuctionPlayerShowcase";
 
 interface CompletedSummary {
   highest_bid_player: { player_name: string; sold_price: number; team_name: string } | null;
@@ -39,6 +40,7 @@ export default function SpectatePage() {
   const store = useAuctionStore();
   const [playerNames, setPlayerNames] = useState<Record<number, string>>({});
   const [playerPhotos, setPlayerPhotos] = useState<Record<number, string | null>>({});
+  const [playerRatings, setPlayerRatings] = useState<Record<number, { age?: number | string | null; batting_rating?: number | string | null; bowling_rating?: number | string | null; fielding_rating?: number | string | null; category?: string | null }>>({});
   const [lastBidInfo, setLastBidInfo] = useState<{ team_id: number; amount: number } | null>(null);
   // Local countdown, ticked from the server's absolute deadline.
   const [spectateSecondsLeft, setSpectateSecondsLeft] = useState<number | null>(null);
@@ -113,14 +115,23 @@ export default function SpectatePage() {
     api.get(`/auction/events/${eid}/players-info`).then(({ data }) => {
       const names: Record<number, string> = {};
       const photos: Record<number, string | null> = {};
+      const ratings: Record<number, { age?: number | string | null; batting_rating?: number | string | null; bowling_rating?: number | string | null; fielding_rating?: number | string | null; category?: string | null }> = {};
       data.forEach(
-        (row: { player_id: number; name: string; profile_photo: string | null }) => {
+        (row: { player_id: number; name: string; profile_photo: string | null; age?: number | string | null; batting_rating?: number | string | null; bowling_rating?: number | string | null; fielding_rating?: number | string | null; category?: string | null; category_name?: string | null }) => {
           names[row.player_id] = row.name;
           photos[row.player_id] = row.profile_photo;
+          ratings[row.player_id] = {
+            age: row.age,
+            batting_rating: row.batting_rating,
+            bowling_rating: row.bowling_rating,
+            fielding_rating: row.fielding_rating,
+            category: row.category_name || row.category || null,
+          };
         }
       );
       setPlayerNames(names);
       setPlayerPhotos(photos);
+      setPlayerRatings(ratings);
     }).catch(() => {});
   }, [eid]);
 
@@ -455,488 +466,96 @@ export default function SpectatePage() {
         </div>
       ) : (
         <>
-      {rtmBanner}
-      {/* Header */}
-      <header className="bg-gray-900 border-b border-gray-800 px-8 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => router.push("/dashboard")}
-            className="text-gray-500 hover:text-white flex items-center justify-center w-8 h-8 rounded-full hover:bg-gray-800 transition-colors"
-            title="Exit to Dashboard"
-          >
-            ←
-          </button>
-          <Image src={brandLogo} alt="Auction" className="h-12 w-auto" />
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-xl font-bold text-white">
-                {eventMeta?.name || "Auction"}
-              </h1>
-              {store.status === "active" && (
-                <span className="bg-red-500/90 text-white text-xs font-semibold px-2 py-1 rounded animate-pulse">
-                  LIVE
-                </span>
-              )}
-              {store.status === "completed" && (
-                <span className="bg-green-500/20 text-green-400 text-xs font-semibold px-2 py-1 rounded">
-                  COMPLETED
-                </span>
-              )}
+          {rtmBanner}
+          <header className="relative z-10 flex shrink-0 items-center justify-between gap-4 border-b border-white/15 bg-black px-5 py-3 sm:px-8">
+            <div className="flex min-w-0 items-center gap-3">
+              {eventMeta?.logo ? <img src={eventMeta.logo} alt="" className="h-10 w-12 object-contain" /> : <span className="text-3xl">🏆</span>}
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-black uppercase tracking-tight text-white sm:text-xl">{eventMeta?.name || "Auction"}</h1>
+                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-400">{store.status === "active" ? "LIVE AUCTION" : store.status === "paused" ? "AUCTION PAUSED" : store.status === "completed" ? "AUCTION COMPLETED" : "AUCTION READY"}</p>
+              </div>
             </div>
-            {eventMeta && eventMeta.description && (
-              <p className="text-xs text-gray-500">
-                {eventMeta.description}
-                {eventMeta.scheduled_at && store.status !== "completed" && (
-                  <>
-                    {" · "}
-                    {formatInTimeZone(eventMeta.scheduled_at, eventMeta.timezone, {
-                      weekday: "short",
-                      day: "numeric",
-                      month: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      timeZoneName: "short",
-                    })}
-                  </>
+            <div className="flex shrink-0 items-center gap-5 text-center">
+              <div><p className="text-lg font-black tabular-nums text-amber-300">{soldPlayers.length}/{store.players.length}</p><p className="text-[9px] font-bold uppercase tracking-wider text-white/45">Sold</p></div>
+              <div><p className="text-lg font-black tabular-nums text-sky-300">{pendingCount}</p><p className="text-[9px] font-bold uppercase tracking-wider text-white/45">Remaining</p></div>
+              <div><p className="text-lg font-black tabular-nums text-blue-300">{viewerCount}</p><p className="text-[9px] font-bold uppercase tracking-wider text-white/45">Watching</p></div>
+            </div>
+          </header>
+
+          <main className="relative min-h-0 flex-1 overflow-hidden bg-cover bg-center" style={eventMeta?.background_image ? { backgroundImage: `url("${eventMeta.background_image}")` } : { background: "linear-gradient(105deg, #c81008 0%, #d42108 42%, #e85d04 75%, #f48c06 100%)" }}>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-[44%] hidden w-1 -skew-x-[10deg] bg-[#9e0b05]/80 lg:block" />
+            <div className="relative z-10 mx-auto grid h-full w-full max-w-[1920px] grid-cols-1 gap-3 overflow-y-auto px-4 py-3 lg:grid-cols-12 lg:overflow-hidden lg:px-6">
+              <section className="flex min-h-0 flex-col justify-center lg:col-span-6">
+                {displayAP ? (
+                  <AuctionPlayerShowcase
+                    name={playerNames[displayAP.player_id] || displayAP.name || `PLAYER #${displayAP.player_id}`}
+                    photo={playerPhotos[displayAP.player_id] || displayAP.profile_photo}
+                    category={playerRatings[displayAP.player_id]?.category || "EMERALD"}
+                    playerId={displayAP.player_id}
+                    age={playerRatings[displayAP.player_id]?.age ?? "—"}
+                    battingRating={playerRatings[displayAP.player_id]?.batting_rating ?? "—"}
+                    bowlingRating={playerRatings[displayAP.player_id]?.bowling_rating ?? "—"}
+                    fieldingRating={playerRatings[displayAP.player_id]?.fielding_rating ?? "—"}
+                    sold={displayAP.status === "sold"}
+                  />
+                ) : (
+                  <div className="mx-auto w-full max-w-[460px] border border-white/20 bg-black/45 p-8 text-center">
+                    <div className="mb-4 text-7xl">🏟️</div>
+                    <h2 className="text-2xl font-black uppercase text-amber-300">{store.status === "completed" ? "Auction completed" : "Waiting for next player"}</h2>
+                  </div>
                 )}
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-6">
-          <div className="text-center">
-            <p className="text-blue-400 font-bold text-xl">{viewerCount}</p>
-            <p className="text-xs text-gray-500">{store.status === "completed" ? "Watched" : "Watching"}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-amber-400 font-bold text-xl">{pendingCount}</p>
-            <p className="text-xs text-gray-500">Remaining</p>
-          </div>
-          <div className="text-center">
-            <p className="text-green-400 font-bold text-xl">{soldPlayers.length}</p>
-            <p className="text-xs text-gray-500">Sold</p>
-          </div>
-          <div className="text-right text-xs">
-            <p
-              className={`font-semibold ${
-                store.status === "active"
-                  ? "text-green-400"
-                  : store.status === "paused"
-                  ? "text-amber-400"
-                  : store.status === "completed"
-                  ? "text-blue-400"
-                  : "text-gray-500"
-              }`}
-            >
-              {store.status === "active"
-                ? "Live"
-                : store.status === "paused"
-                ? "Paused"
-                : store.status === "completed"
-                ? "Finished"
-                : "Not started"}
-            </p>
-            <div
-              className={`w-3 h-3 rounded-full mt-1 ${
-                store.status === "active"
-                  ? "bg-green-400 animate-pulse"
-                  : store.status === "paused"
-                  ? "bg-amber-400"
-                  : store.status === "completed"
-                  ? "bg-blue-500"
-                  : "bg-red-500"
-              }`}
-            />
-          </div>
-        </div>
-      </header>
+              </section>
 
-      <div className="flex flex-1 overflow-hidden">
-        {/* Main stage */}
-        <div className="flex-1 flex flex-col items-center p-10 overflow-y-auto">
-          {displayAP ? (
-            <div className="text-center max-w-2xl w-full">
-              {/* Timer */}
-              <div className={`text-9xl font-mono font-black mb-6 ${timerColor}`}>
-                {timer.toString().padStart(2, "0")}
-              </div>
-
-              {/* Player avatar + name */}
-              <div className="flex flex-col items-center mb-6">
-                <div className="w-24 h-24 rounded-full bg-gray-800 overflow-hidden mb-3 flex items-center justify-center text-3xl border-2 border-gray-700">
-                  {playerPhotos[displayAP.player_id] ? (
-                    <img
-                      src={playerPhotos[displayAP.player_id] as string}
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span>👤</span>
-                  )}
-                </div>
-                <h2 className="text-5xl font-extrabold mb-1">
-                  {playerNames[displayAP.player_id] || `Player #${displayAP.player_id}`}
-                </h2>
-                <p className="text-gray-500 font-medium">Base Price: ₹{displayAP.base_price}</p>
-              </div>
-
-              {displayAP.status === "sold" || displayAP.status === "unsold" ? (
-                <div className={`relative overflow-hidden rounded-2xl border-2 p-8 mb-6 text-center shadow-[0_0_40px_-10px_rgba(251,191,36,0.15)] ${
-                  displayAP.status === "sold"
-                    ? "bg-green-500/10 border-green-500/40"
-                    : "bg-red-500/10 border-red-500/40"
-                }`}>
-                  {displayAP.status === "sold" && (
-                    <div className="absolute inset-0 pointer-events-none">
-                      <div className="absolute -top-2 left-6 text-2xl animate-bounce">🎉</div>
-                      <div className="absolute -top-2 right-8 text-2xl animate-bounce [animation-delay:120ms]">✨</div>
-                    </div>
-                  )}
-                  {displayAP.status === "unsold" && (
-                    <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                      <div className="text-red-400/20 text-[120px] font-black leading-none select-none animate-pulse">✕</div>
-                    </div>
-                  )}
-                  <p className="text-gray-400 text-sm uppercase tracking-widest mb-2 font-semibold">Result</p>
-                  <p className={`text-5xl font-extrabold ${displayAP.status === "sold" ? "text-green-300" : "text-red-300"}`}>
-                    {displayAP.status === "sold" ? "SOLD!" : "UNSOLD"}
-                  </p>
-                  <p className="text-sm text-gray-300 mt-3">
-                    {displayAP.status === "sold"
-                      ? `${playerNames[displayAP.player_id] || `Player #${displayAP.player_id}`} sold to ${getTeamName(displayAP.current_bid_team_id as number)} for ₹${displayAP.current_bid}`
-                      : `${playerNames[displayAP.player_id] || `Player #${displayAP.player_id}`} remains UNSOLD.`}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-2">Waiting for auctioneer to move next player...</p>
-                </div>
-              ) : (
-                <div className="bg-gray-900 border-2 border-amber-500/40 rounded-2xl p-8 mb-6 shadow-[0_0_40px_-10px_rgba(251,191,36,0.15)]">
-                  <p className="text-gray-400 text-sm uppercase tracking-widest mb-2 font-semibold">Current Bid</p>
-                  <p className="text-7xl font-extrabold text-amber-400">
-                    ₹{displayAP.current_bid > 0 ? displayAP.current_bid : displayAP.base_price}
-                  </p>
-                  {lastBidInfo && (
-                    <p className="text-xl text-gray-300 mt-3">
-                      by <span className="font-bold text-white bg-gray-800 px-3 py-1 rounded-lg ml-2">{getTeamName(lastBidInfo.team_id)}</span>
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Bid history toggle */}
-              {currentPlayerBidHistory.length > 0 && (
-                <div className="mt-4 text-left max-w-xl mx-auto">
-                  <button
-                    className="text-xs text-gray-400 hover:text-amber-400 flex items-center gap-1 transition-colors bg-gray-900/50 px-3 py-1.5 rounded-full mx-auto"
-                    onClick={() => setShowHistory((v) => !v)}
-                  >
-                    <span>{showHistory ? "Hide" : "Show"} bid history</span>
-                    <span>{showHistory ? "▴" : "▾"}</span>
-                  </button>
-                  {showHistory && (
-                    <div className="mt-3 max-h-40 overflow-y-auto text-xs bg-gray-900 border border-gray-800 rounded-xl p-3 space-y-1.5">
-                      {currentPlayerBidHistory.map((b) => (
-                        <div key={b.id} className="flex justify-between items-center py-1 border-b border-gray-800 last:border-0">
-                          <span className="text-gray-300 truncate max-w-[55%]">{getTeamName(b.team_id)}</span>
-                          <span className="text-amber-300 font-medium">₹{b.amount}</span>
-                          <span className="text-gray-500 text-[10px]">{b.time}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="text-center max-w-lg w-full mx-auto text-center pt-6">
-              {store.status === "completed" ? (
-                <div className="w-full max-w-4xl text-left">
-                  <div className="text-center mb-6 pt-4">
-                    {eventMeta?.logo ? (
-                      <div className="w-24 h-24 mx-auto mb-4 rounded-2xl overflow-hidden bg-gray-800 border border-gray-700 shadow-lg">
-                        <img src={eventMeta.logo} alt="" className="w-full h-full object-cover" />
-                      </div>
-                    ) : (
-                      <div className="text-7xl mb-4">🏆</div>
-                    )}
-                    <h2 className="text-4xl font-bold text-white">Auction Completed</h2>
-                    <p className="text-gray-400 mt-2">Final event summary</p>
+              <section className="mx-auto flex min-h-0 w-full max-w-[560px] flex-col justify-center gap-3 lg:col-span-6">
+                <div className="flex items-center justify-between border-b border-white/25 pb-2">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/65">Bidding clock</p>
+                    <p className={`font-mono text-5xl font-black tabular-nums sm:text-7xl ${timerColor}`}>{String(timer).padStart(2, "0")}</p>
                   </div>
-                  {completedSummary ? (
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-3 gap-3">
-                        <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 text-center">
-                          <p className="text-xs text-gray-500 uppercase">Total</p>
-                          <p className="text-2xl font-bold text-white">{completedSummary.stats.total_players}</p>
-                        </div>
-                        <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 text-center">
-                          <p className="text-xs text-gray-500 uppercase">Sold</p>
-                          <p className="text-2xl font-bold text-green-400">{completedSummary.stats.sold_count}</p>
-                        </div>
-                        <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 text-center">
-                          <p className="text-xs text-gray-500 uppercase">Unsold</p>
-                          <p className="text-2xl font-bold text-red-400">{completedSummary.stats.unsold_count}</p>
-                        </div>
-                      </div>
-
-                      {completedSummary.highest_bid_player && (
-                        <div className="bg-gray-900 border border-amber-500/30 rounded-xl p-4">
-                          <p className="text-xs text-gray-500 uppercase mb-1">Highest Bid Player</p>
-                          <p className="text-lg font-bold text-white">{completedSummary.highest_bid_player.player_name}</p>
-                          <p className="text-sm text-amber-300">
-                            ₹{completedSummary.highest_bid_player.sold_price} · {completedSummary.highest_bid_player.team_name}
-                          </p>
-                        </div>
-                      )}
-
-                      {completedSummary.strongest_team && (
-                        <div className="bg-gray-900 border border-blue-500/30 rounded-xl p-4">
-                          <p className="text-xs text-gray-500 uppercase mb-1">Most Powerful Team (Ratings)</p>
-                          <p className="text-lg font-bold text-white">{completedSummary.strongest_team.team_name}</p>
-                          <p className="text-sm text-blue-300">
-                            Overall Avg: {completedSummary.strongest_team.overall_rating}
-                          </p>
-                          <p className="text-xs text-gray-400 mt-1">
-                            Bat {completedSummary.strongest_team.batting_avg} · Bowl {completedSummary.strongest_team.bowling_avg} · Field {completedSummary.strongest_team.fielding_avg}
-                          </p>
-                        </div>
-                      )}
-
-                      <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
-                        <p className="text-xs text-gray-500 uppercase mb-2">Teams and Players</p>
-                        <div className="space-y-2 max-h-56 overflow-y-auto custom-scrollbar pr-1">
-                          {completedSummary.teams.map((t) => (
-                            <details key={t.team_id} className="bg-gray-800 rounded-lg p-2">
-                              <summary className="cursor-pointer list-none flex items-center justify-between text-sm">
-                                <span className="font-semibold text-white">{t.team_name}</span>
-                                <span className="text-gray-400">{t.player_count} players · Left {t.remaining}</span>
-                              </summary>
-                              <div className="mt-2 space-y-1">
-                                {t.players.map((p) => (
-                                  <div key={`${t.team_id}-${p.player_id}`} className="flex items-center justify-between text-xs bg-gray-900 rounded px-2 py-1">
-                                    <span className="text-gray-300 truncate">{p.name}</span>
-                                    <span className="text-amber-400">₹{p.sold_price}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            </details>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
-                        <p className="text-xs text-gray-500 uppercase mb-2">Unsold Players</p>
-                        <div className="space-y-1 max-h-40 overflow-y-auto custom-scrollbar pr-1">
-                          {completedSummary.unsold_players.length === 0 ? (
-                            <p className="text-xs text-gray-500">No unsold players</p>
-                          ) : (
-                            completedSummary.unsold_players.map((p) => (
-                              <div key={p.player_id} className="flex items-center justify-between text-xs bg-gray-800 rounded px-2 py-1">
-                                <span className="text-gray-300 truncate">{p.name}</span>
-                                <span className="text-red-300">Base ₹{p.base_price}</span>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-gray-500 text-center">Loading summary...</p>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <div className="text-8xl mb-6">🏟️</div>
-                  <h2 className="text-3xl font-bold text-white mb-3">
-                    {store.status === "active"
-                      ? "Waiting for next player..."
-                      : store.status === "paused"
-                      ? "Auction is paused"
-                      : "Auction not started yet"}
-                  </h2>
-                  {eventMeta?.description && (
-                    <p className="text-sm text-gray-500 mt-4 max-w-md mx-auto leading-relaxed">
-                      {eventMeta.description}
-                    </p>
-                  )}
-                </>
-              )}
-              {store.status !== "completed" && store.status !== "active" && eventMeta?.scheduled_at && (
-                <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 mt-8">
-                  <p className="text-sm text-gray-400 uppercase tracking-widest font-semibold mb-2">Event Schedule</p>
-                  <p className="text-xl font-medium text-amber-400">
-                    {formatInTimeZone(eventMeta.scheduled_at, eventMeta.timezone, {
-                      weekday: "long",
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </p>
-                  <p className="text-3xl font-bold text-white mt-1">
-                    {formatInTimeZone(eventMeta.scheduled_at, eventMeta.timezone, {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Side panel - Teams & Players */}
-        <aside className="w-80 bg-gray-900 border-l border-gray-800 flex flex-col overflow-hidden">
-          {/* Combined Team Standings & Rosters */}
-          <div className="p-4 border-b border-gray-800 overflow-y-auto max-h-[40%] custom-scrollbar">
-            <h3 className="text-sm font-semibold text-gray-400 uppercase mb-4">Teams</h3>
-            <div className="space-y-3">
-            {store.teams.map((team) => {
-              const remaining = team.budget - team.spent;
-              const pct = team.budget > 0 ? (team.spent / team.budget) * 100 : 0;
-              const roster = teamRosters[team.id] ?? [];
-              
-              return (
-                <details key={team.id} className="bg-gray-800 rounded-xl overflow-hidden group">
-                  <summary className="cursor-pointer p-3 hover:bg-gray-750 transition-colors list-none">
-                    <div className="flex justify-between items-center mb-2">
-                      <p className="font-semibold text-sm">{team.name}</p>
-                      <span className="text-xs text-gray-500">{team.player_count}/{team.max_players}</span>
-                    </div>
-                    <div className="w-full bg-gray-700 rounded-full h-1.5 mb-2">
-                      <div
-                        className="bg-amber-500 h-1.5 rounded-full transition-all"
-                        style={{ width: `${Math.min(pct, 100)}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between items-center text-xs">
-                      <div className="flex gap-3 text-gray-500">
-                        <span>Spent: {team.spent}</span>
-                        <span className={remaining < 200 ? "text-red-400" : "text-green-400"}>
-                          Left: {remaining}
-                        </span>
-                      </div>
-                      <div className="w-5 h-5 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 group-open:rotate-180 transition-transform duration-300">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                      </div>
-                    </div>
-                  </summary>
-                  
-                  {/* Team Roster inside expandable */}
-                  <div className="px-3 pb-3 pt-1 border-t border-gray-700">
-                    <p className="text-[10px] uppercase text-gray-500 mb-2 font-semibold">Squad</p>
-                    {roster.length > 0 ? (
-                      <div className="space-y-1.5">
-                        {roster.map((tp, idx) => (
-                          <div key={idx} className="flex justify-between items-center text-xs bg-gray-900 rounded px-2 py-1.5">
-                            <span className="text-gray-300 truncate">
-                              {playerNames[tp.player_id] || `Player #${tp.player_id}`}
-                            </span>
-                            <span className="text-amber-400 font-semibold">₹{tp.sold_price}</span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-gray-600 text-[11px] italic">No players yet</p>
-                    )}
+                  <div className="text-right">
+                    <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/65">Current bid</p>
+                    <p className="text-4xl font-black tabular-nums text-amber-300 sm:text-6xl">₹{displayAP ? (displayAP.current_bid > 0 ? displayAP.current_bid : displayAP.base_price).toLocaleString("en-IN") : "—"}</p>
                   </div>
-                </details>
-              );
-            })}
-          </div>
-          </div>
+                </div>
 
-          {/* Auction History (Filterable & Sortable) */}
-          <div className="flex-1 flex flex-col overflow-hidden p-4">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
-                Players
-              </h3>
-              <span className="text-xs text-gray-600">{store.players.length} total</span>
-            </div>
-            
-            {/* Controls */}
-            <div className="flex items-center gap-2 mb-4">
-              <select
-                className="bg-gray-800 border border-gray-700 text-xs text-gray-300 rounded-lg px-2 py-1.5 outline-none focus:border-amber-500/50 flex-1"
-                value={historyFilter}
-                onChange={(e) => setHistoryFilter(e.target.value as "all" | "pending" | "sold" | "unsold")}
-              >
-                <option value="all">All ({store.players.length})</option>
-                <option value="pending">Remaining ({pendingCount})</option>
-                <option value="sold">Sold ({soldPlayers.length})</option>
-                <option value="unsold">Unsold ({unsoldPlayers.length})</option>
-              </select>
-              <select
-                className="bg-gray-800 border border-gray-700 text-xs text-gray-300 rounded-lg px-2 py-1.5 outline-none focus:border-amber-500/50 flex-1"
-                value={teamFilter}
-                onChange={(e) => setTeamFilter(e.target.value)}
-              >
-                <option value="all">All Teams</option>
-                {store.teams.map((t) => (
-                  <option key={t.id} value={t.name}>{t.name}</option>
-                ))}
-                <option value="unassigned">No Team</option>
-              </select>
-              <select
-                className="bg-gray-800 border border-gray-700 text-xs text-gray-300 rounded-lg px-2 py-1.5 outline-none focus:border-amber-500/50 flex-1"
-                value={historySort}
-                onChange={(e) => setHistorySort(e.target.value as "price-desc" | "price-asc" | "name")}
-              >
-                <option value="price-desc">Price: High to Low</option>
-                <option value="price-asc">Price: Low to High</option>
-                <option value="name">Name (A-Z)</option>
-              </select>
-            </div>
+                {displayAP?.status === "sold" ? (
+                  <div className="border border-emerald-300/40 bg-emerald-950/75 px-5 py-4 text-center">
+                    <p className="text-3xl font-black uppercase tracking-wider text-emerald-300">SOLD</p>
+                    <p className="mt-1 text-sm font-semibold text-white">{playerNames[displayAP.player_id] || displayAP.name || "Player"} · {getTeamName(displayAP.current_bid_team_id)} · ₹{displayAP.current_bid.toLocaleString("en-IN")}</p>
+                  </div>
+                ) : displayAP?.status === "unsold" ? (
+                  <div className="border border-red-300/40 bg-red-950/75 px-5 py-4 text-center">
+                    <p className="text-3xl font-black uppercase tracking-wider text-red-300">UNSOLD</p>
+                    <p className="mt-1 text-sm text-white">{playerNames[displayAP.player_id] || displayAP.name || "Player"} remains unsold</p>
+                  </div>
+                ) : (
+                  <div className="border border-white/25 bg-black/75 px-5 py-4 text-center shadow-2xl">
+                    <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/50">Leading team</p>
+                    <p className="mt-1 text-2xl font-black uppercase text-white sm:text-3xl">{displayAP?.current_bid_team_id ? getTeamName(displayAP.current_bid_team_id) : "No bids yet"}</p>
+                  </div>
+                )}
 
-            {/* List */}
-            <div className="space-y-2 overflow-y-auto flex-1 pr-1 custom-scrollbar">
-              {allPlayersFiltered.length === 0 ? (
-                <p className="text-xs text-gray-500 text-center py-4 bg-gray-800/50 rounded-xl">No players found</p>
-              ) : (
-                  allPlayersFiltered.map((p) => {
-                    const teamName = getTeamNameForPlayer(p.player_id);
-
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {store.teams.map((team) => {
+                    const leading = displayAP?.current_bid_team_id === team.id;
+                    const remaining = team.budget - team.spent;
                     return (
-                      <div key={p.id} className="flex items-center gap-2 bg-gray-800 rounded-xl p-2.5">
-                        {playerPhotos[p.player_id] ? (
-                          <div className="w-7 h-7 rounded-full overflow-hidden shrink-0">
-                            <img src={playerPhotos[p.player_id] as string} alt="" className="w-full h-full object-cover" />
-                          </div>
-                        ) : (
-                          <div className="w-7 h-7 rounded-full bg-gray-700 flex items-center justify-center text-[11px] text-gray-400 shrink-0">
-                            {(playerNames[p.player_id] || "?")[0]?.toUpperCase()}
-                          </div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs text-gray-200 font-medium truncate">
-                            {playerNames[p.player_id] || `#${p.player_id}`}
-                          </p>
-                          {teamName && (
-                            <p className="text-[10px] text-gray-500 truncate">{teamName}</p>
-                          )}
+                      <div key={team.id} className={`min-w-0 border px-3 py-2.5 ${leading ? "border-amber-300 bg-black/75 ring-1 ring-amber-300/60" : "border-white/20 bg-black/45"}`}>
+                        <div className="flex items-center gap-2">
+                          {team.logo && <img src={team.logo} alt="" className="h-7 w-7 shrink-0 object-contain" />}
+                          <p className="truncate text-xs font-black uppercase text-white">{team.name}</p>
                         </div>
-                        {p.status === "pending" ? (
-                          <span className="text-gray-500 text-[10px] font-semibold px-1.5 py-0.5 bg-gray-700 rounded shrink-0">
-                            PENDING
-                          </span>
-                        ) : p.status === "unsold" ? (
-                          <span className="text-red-400 text-[10px] font-semibold px-1.5 py-0.5 bg-red-500/10 rounded shrink-0">
-                            UNSOLD
-                          </span>
-                        ) : (
-                          <span className="text-green-400 font-semibold text-xs shrink-0">
-                            ₹{p.current_bid}
-                          </span>
-                        )}
+                        <div className="mt-2 flex items-center justify-between gap-2 text-[10px] font-semibold text-white/70">
+                          <span>{team.player_count}/{team.max_players} players</span>
+                          <span className="text-amber-200">₹{remaining.toLocaleString("en-IN")}</span>
+                        </div>
                       </div>
                     );
-                  })
-                )}
-              </div>
+                  })}
+                </div>
+              </section>
             </div>
-        </aside>
-      </div>
+          </main>
         </>
       )}
     </div>
