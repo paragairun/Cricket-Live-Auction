@@ -1,434 +1,431 @@
+# Cricket Live Auction
+
+An IPL-style live player auction platform for organizing cricket tournaments, building teams through competitive bidding, and presenting the auction in real time to an audience.
+
 <div align="center">
 
-# 🏏 Cricket Auction Platform
+**Built by Padmajak Innovations**
 
-**An open-source, IPL-style player auction system with real-time bidding**
-
-Experience the thrill of live player auctions — perfect for office cricket leagues, fantasy sports, or any team-building event!
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](http://makeapullrequest.com)
-
-<img src="readme_asset/landing-page.png" alt="Landing Page" width="800"/>
+[Features](#features) · [Application map](#application-map) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Configuration](#configuration) · [Auction operation](#auction-operation)
 
 </div>
 
 ---
 
+## What the application does
+
+Cricket Live Auction manages the full event lifecycle: users sign in and complete their profiles, administrators create events and assign access, organizers prepare teams and player pools, auctioneers run the live auction, and spectators follow the same presentation on a separate screen.
+
+The application is designed for office leagues, community tournaments, and other cricket events that need a controlled player auction.
+
 ## Features
 
-- **Real-time Bidding** — WebSocket-powered live auctions with instant updates
-- **Multi-Role System** — Admin, Organizer, Auctioneer, Captain, Player, Spectator
-- **Smart Timer** — Auto-resets on bids, configurable duration
-- **Live Dashboard** — Track budgets, rosters, and bid history in real-time
-- **Automatic Team Highlighting** — Highlights the first eligible bidding team when each new player comes up, then keeps that selection stable throughout the bidding for that player
-- **Synchronized Spectator Panels** — The Players and No Bid panels open and close in sync with the auctioneer dashboard; spectator screens remain read-only
-- **Spectator Mode** — Projector-ready, read-only dashboard that mirrors the auctioneer's live screen and presentation stage
-- **Email Invitations** — Automated invites via AWS SES (or configure your own SMTP)
-- **Player Profiles** — Photo uploads with skill ratings
-- **Secure Auth** — JWT-based authentication with magic link support
-- **Docker Ready** — One-command deployment with Docker Compose
-- **Single source of truth** — auction state and deadlines live in the database
-- **Local server timer** — deadlines and progression state are persisted in the database; no Redis service or separate worker is required
+### Event and participant management
+- Create and manage multiple auction events.
+- Configure event identity, schedule, timezone, venue, tournament details, sponsors, rules, and contact information.
+- Assign organizers and auctioneers and control permitted email domains.
+- Manage event teams, team colours/logos, budgets, squad limits, and captains.
+- Maintain player profiles, photographs, skill ratings, categories, base prices, and event-specific player status.
+- Invite participants by email when an email provider is configured.
 
----
+### Auction operations
+- Real-time auction state and bid updates over WebSockets.
+- Configurable starting price, team purse, squad limit, bid increments/slabs, and countdown.
+- Server-persisted auction state and deadlines, so a browser refresh or reconnect does not become the source of truth.
+- Soft-close timer extensions for bids arriving near the end of the countdown.
+- Sold, unsold, pending, and re-auction workflows.
+- Team purse, spending, remaining budget, squad counts, and auction history.
+- Keyboard-assisted auction controls for the auctioneer.
+
+### Spectator and presentation
+- A read-only spectator route using the same auction dashboard presentation component as the auctioneer.
+- Presentation stages for Welcome, Team Introduction, Live Auction, and Squad Overview.
+- Live synchronization of the selected stage, selected squad team, and Players / No Bid panels.
+- Reconnecting spectators receive the current presentation state.
+- Spectators cannot place bids or operate auction controls.
+
+### Platform
+- Password and magic-code sign-in flows.
+- Multi-role account handling.
+- Player onboarding with profile photo and cricket skill ratings.
+- Optional email delivery through AWS SES-compatible configuration.
+- Optional S3-compatible profile-photo storage; local upload storage is available.
+- Docker Compose deployment and a Windows NSSM service installer.
+
+## Application map
+
+The following is the current frontend route inventory. Event-specific routes use the event ID shown as `[eventId]`.
+
+| Module / page | Route | Purpose |
+|---|---|---|
+| Public landing | `/` | Product introduction and sign-in / registration entry |
+| Sign in | `/auth/login` | Password or magic-code authentication |
+| Registration | `/auth/signup` | Create a participant account |
+| Profile onboarding | `/onboarding` | Profile photo, phone, and cricket skill ratings |
+| Main dashboard | `/dashboard` | Browse events, view assigned roles, and open an event |
+| Admin — events | `/admin/events` | Create and administer events |
+| Admin — event details | `/admin/events/[eventId]` | Assign event roles, manage access domains, and scheduling |
+| Admin — settings | `/admin/settings` | Platform administration settings |
+| Organizer — events | `/organizer/events` | Organizer's event list |
+| Organizer — event workspace | `/organizer/events/[eventId]` | Event profile, readiness, teams, player pool, and auction setup |
+| Auctioneer | `/auction/[eventId]/auctioneer` | Operate and control the live auction |
+| Spectator | `/auction/[eventId]/spectate` | Read-only live presentation |
+| Accept invitation | `/accept-invite` | Complete an invitation flow |
+| Development access | `/godmode` | Development-only access utility; do not expose in production |
+
+### Role overview
+
+| Role | Main responsibilities |
+|---|---|
+| **Admin** | Create events, assign organizers and auctioneers, manage event access |
+| **Organizer** | Configure event details, teams, player pool, and auction readiness |
+| **Auctioneer** | Control the auction, bring players up, manage bidding, and complete the event |
+| **Viewer / Spectator** | Follow the live auction in read-only mode |
+| **Player** | Maintain a participant profile and view available event information |
+
+A user's available pages depend on the roles assigned to their account and event. Team captains are managed as part of team setup; they are not a separate login role in the current application model.
 
 ## Screenshots
 
-<details>
-<summary><b>Click to view screenshots</b></summary>
-
-### Event Dashboard
-<img src="readme_asset/event-section.png" alt="Event Dashboard" width="700"/>
-
-### Multi-Role Selection
-<img src="readme_asset/multi-role.png" alt="Multi-Role" width="500"/>
-
-### Login
-<img src="readme_asset/login_form.png" alt="Login" width="500"/>
-
-### Auction Completed Summary
-<img src="readme_asset/event_completed_view.png" alt="Completed View" width="700"/>
-
-</details>
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| **Backend** | FastAPI, SQLAlchemy (async), PostgreSQL |
-| **Frontend** | Next.js 14 (App Router), TailwindCSS, Zustand |
-| **Storage** | AWS S3 (or local uploads) |
-| **Email** | AWS SES (configurable) |
-| **Infrastructure** | Docker Compose, Traefik (TLS/Let's Encrypt) |
-
----
-
-## Quick Start
-
-### Option 1: Full Docker Setup (Recommended)
-
-This runs the backend, frontend and PostgreSQL in Docker. The backend owns the auction timer.
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/your-username/cricket-auction.git
-cd cricket-auction
-
-# 2. Copy environment file
-cp .env.example .env
-
-# 3. Start all services
-docker compose up --build
-
-# 4. Open http://localhost in your browser
-```
-
-### Option 2: Use Your Own Database
-
-If you have an existing PostgreSQL database and want to use it instead of Docker's:
-
-```bash
-# 1. Copy environment file
-cp .env.example .env
-
-# 2. Edit .env with your database connection
-DATABASE_URL=postgresql+asyncpg://user:password@your-db-host:5432/auction_db
-
-# 3. Start services (without db)
-docker compose up --build backend frontend nginx
-```
-
-### Option 3: Local Development (No Docker)
-
-```bash
-# Backend
-cd backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-
-# Frontend (new terminal)
-cd frontend
-npm install
-npm run dev
-```
-
-**Note:** You need only the configured database. The FastAPI process runs the timer and WebSocket manager locally; do not start a separate worker process.
-
----
-
-## Windows Installation (NSSM Services)
-
-For a Windows PC, the repository includes a PowerShell installer that prepares both applications and registers them as Windows services using the bundled NSSM executable.
-
-1. Install Git, or download and extract this repository.
-2. Open **PowerShell as Administrator** in the project root (the folder containing `install-windows.ps1`).
-3. Run:
-
-   ```powershell
-   Set-ExecutionPolicy -Scope Process Bypass
-   .\install-windows.ps1
-   ```
-
-The installer checks for Python 3.10+ and Node.js 18+. If either is missing and `winget` is available, the script attempts to install the required runtime. It then creates the backend virtual environment, installs Python and npm dependencies, builds the frontend, and configures these automatic-start services:
-
-- `auction-backend` — FastAPI on `http://localhost:8000`
-- `auction-frontend` — Next.js on `http://localhost:3000`
-
-NSSM is already included under `backend/nssm`; there is no separate NSSM download. On first install, the script creates `backend/.env` with a generated local signing key and a local SQLite database. Existing `backend/.env` files are preserved. If either service already exists, the installer asks before replacing its service configuration; it does not delete the database or uploaded files.
-
-After installation, open [http://localhost:3000](http://localhost:3000). The installer also checks the backend health endpoint. Logs are written to `backend/backend.log`, `backend/backend-error.log`, `frontend/frontend.log`, and `frontend/frontend-error.log`. Back up `backend/auction.db` and `backend/uploads`.
-
-## Configuration
-
-### Environment Variables
-
-Create a `.env` file in the root directory:
-
-```bash
-# ── App ──────────────────────────────────────────────────────────────────────
-SECRET_KEY=your-super-secret-key-change-this
-GODMODE_SECRET=testing-secret-for-dev-only
-
-# ── Database ─────────────────────────────────────────────────────────────────
-# Option A: Use Docker's PostgreSQL (default)
-DATABASE_URL=postgresql+asyncpg://auction:auction@db:5432/auction
-
-# Option B: Use your own PostgreSQL
-# DATABASE_URL=postgresql+asyncpg://user:password@your-host:5432/your_db
-
-# ── Frontend URLs ────────────────────────────────────────────────────────────
-NEXT_PUBLIC_API_URL=http://localhost/api
-NEXT_PUBLIC_WS_URL=ws://localhost/api/auction/ws
-
-# ── AWS SES (Email) - Optional ───────────────────────────────────────────────
-# Leave empty to disable email features
-AWS_MAIL_ACCESS_KEY_ID=
-AWS_MAIL_SECRET_ACCESS_KEY=
-AWS_REGION=ap-south-1
-EMAIL_FROM=auction@yourdomain.com
-
-# ── AWS S3 (Profile Photos) - Optional ───────────────────────────────────────
-# Leave empty to use local file storage
-AWS_ACCESS_KEY_ID=
-AWS_SECRET_ACCESS_KEY=
-AWS_BUCKET_NAME=
-```
-
-### Database Migrations
-
-After starting the services, run migrations:
-
-```bash
-# With Docker
-docker compose exec backend alembic upgrade head
-
-# Without Docker
-cd backend && alembic upgrade head
-```
-
-### Seed Test Data (Optional)
-
-```bash
-docker compose exec backend python seed_players.py
-```
-
----
-
-## Production Deployment
-
-### Using Docker Compose + Traefik (Recommended)
-
-```bash
-# 1. Create production env file
-cp .env.prod.example .env.prod
-
-# 2. Configure production values (REQUIRED changes marked)
-nano .env.prod
-```
-
-**Required changes in `.env.prod`:**
-
-```bash
-# Your domain (must point to your server IP)
-PUBLIC_DOMAIN=auction.yourdomain.com
-TRAEFIK_ACME_EMAIL=admin@yourdomain.com
-
-# Generate strong secrets!
-SECRET_KEY=$(openssl rand -hex 32)
-GODMODE_SECRET=$(openssl rand -hex 32)
-POSTGRES_PASSWORD=$(openssl rand -hex 16)
-```
-
-```bash
-# 3. Deploy
-docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
-
-# 4. Run migrations
-docker compose -f docker-compose.prod.yml exec backend alembic upgrade head
-```
-
-### Using External Database
-
-To use an external PostgreSQL (e.g., AWS RDS, Supabase, Neon):
-
-1. Remove the `db` service from `docker-compose.prod.yml`
-2. Update `DATABASE_URL` in `.env.prod`:
-   ```bash
-   DATABASE_URL=postgresql+asyncpg://user:password@your-rds-endpoint:5432/auction
-   ```
-3. Remove `db` from `depends_on` in backend and migrator services
-
----
-
-## User Roles
-
-| Role | Capabilities |
-|------|--------------|
-| **Admin** | Create events, assign organizers/auctioneers, manage allowed email domains |
-| **Organizer** | Configure event settings, add players, create teams, assign captains |
-| **Auctioneer** | Start/pause auction, pick players, hammer sales, finish event |
-| **Captain** | Place bids, view budget & roster, bookmark players |
-| **Player** | Complete profile (photo, ratings), view personal dashboard |
-| **Spectator** | View the same live auction presentation as the auctioneer in read-only mode, including Players and No Bid panels, standings and history |
-
----
-
-## Auction Flow
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│  1. ADMIN creates event → assigns ORGANIZER                     │
-├─────────────────────────────────────────────────────────────────┤
-│  2. ORGANIZER sets up event:                                    │
-│     • Configure budget, max players per team                    │
-│     • Add players (by email domain)                             │
-│     • Create teams, assign CAPTAINS                             │
-│     • Mark event as "Ready"                                     │
-├─────────────────────────────────────────────────────────────────┤
-│  3. System sends email invitations to all participants          │
-├─────────────────────────────────────────────────────────────────┤
-│  4. AUCTIONEER starts auction:                                  │
-│     • Pick player (random or manual)                            │
-│     • Server records the configured auction deadline                        │
-├─────────────────────────────────────────────────────────────────┤
-│  5. CAPTAINS bid in real-time:                                  │
-│     • Bids update the persisted deadline according to the soft-close rules                                  │
-│     • Max bid increment: min(50% of current, 5% of budget)      │
-├─────────────────────────────────────────────────────────────────┤
-│  6. Server timer processes expired players                      │
-│     • Unsold players can be re-auctioned                        │
-├─────────────────────────────────────────────────────────────────┤
-│  7. AUCTIONEER finishes auction → Summary displayed             │
-└─────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Auctioneer and Spectator Display
-
-The auctioneer and spectator routes use the same dashboard presentation. The spectator screen is read-only: it cannot place bids, change auction state, select teams, or operate auction controls. It follows the auctioneer's presentation stages — Welcome, Team Intro, Live Auction and Squad Overview — and mirrors the currently selected squad team.
-
-When the auctioneer opens or closes the **Players** or **No Bid** panel, the spectator display mirrors that panel. This presentation state is persisted for the event and broadcast to connected spectator screens, so a spectator joining or reconnecting while a panel is open receives the current view.
-
-For faster auction operation, the auctioneer can use these keyboard shortcuts:
+Screenshots are stored in `readme_asset/`. The images below are the currently tracked reference captures; they should be replaced with fresh captures when the corresponding UI refresh is completed.
+
+| Page | Screenshot |
+|---|---|
+| Landing page | ![Landing page](readme_asset/landing-page.png) |
+| Sign in | ![Sign in](readme_asset/login_form.png) |
+| Multi-role selection | ![Multi-role selection](readme_asset/multi-role.png) |
+| Event dashboard | ![Event dashboard](readme_asset/event-section.png) |
+| Completed event | ![Completed event](readme_asset/event_completed_view.png) |
+
+### Full page screenshot capture checklist
+
+Capture a current screenshot for every route below after the UI refresh. Use consistent desktop viewport dimensions and realistic sample data. Use clearly identifiable placeholder portraits and team marks where approved event assets are unavailable. Do not use fabricated screenshots or leave old captures presented as current.
+
+- [ ] `landing-page.png` — Public landing
+- [ ] `login.png` — Sign in
+- [ ] `signup.png` — Registration
+- [ ] `onboarding.png` — Profile onboarding
+- [ ] `dashboard.png` — Main event dashboard
+- [ ] `admin-events.png` — Admin event list
+- [ ] `admin-event-details.png` — Admin event workspace
+- [ ] `admin-settings.png` — Admin settings
+- [ ] `organizer-events.png` — Organizer event list
+- [ ] `organizer-event-workspace.png` — Organizer event workspace
+- [ ] `auctioneer-dashboard.png` — Auctioneer live auction
+- [ ] `spectator-dashboard.png` — Spectator live presentation
+- [ ] `accept-invite.png` — Invitation acceptance
+- [ ] `godmode.png` — Development-only access page
+
+Store refreshed captures under `readme_asset/` and update this gallery in the same change as the corresponding UI work. Screenshots should show the complete page, not cropped fragments of the interface.
+
+## Auction workflow
+
+1. **Admin creates an event** and assigns an organizer and, where appropriate, an auctioneer.
+2. **Organizer configures the event**: event profile, schedule, rules, teams, team budgets, squad limits, player pool, categories, and base prices.
+3. **Organizer checks readiness** and publishes / marks the event ready when the required setup is complete.
+4. **Auctioneer starts the auction**, selects or advances to a player, and operates the bidding.
+5. **Auction state updates live** for connected clients. Team spending, remaining purse, squad counts, and player status are updated as the auction progresses.
+6. **Auctioneer completes the event** and the application presents the completed auction information.
+
+Exact auction settings and available actions are controlled by the event configuration and the current auction state.
+
+## Auctioneer and spectator behaviour
+
+The auctioneer and spectator pages render the shared `AuctionDashboard` component. The spectator page passes the read-only mode, rather than maintaining a separate, simplified dashboard.
+
+The shared presentation includes:
+- Welcome
+- Team Introduction
+- Live Auction
+- Squad Overview
+
+The selected presentation stage and squad selection are synchronized with spectator clients. The Players and No Bid panels also mirror the auctioneer's open / closed state. Spectator clients cannot change these controls.
+
+### Auctioneer keyboard shortcuts
 
 | Key | Action |
-|-----|--------|
+|---|---|
 | `↑` / `↓` | Increase / decrease the current bid |
-| `←` / `→` | Cycle through eligible bidding teams |
-| `Enter` | Submit a sale (confirmation required) |
-| `N` | Mark the player No Bid (confirmation required) |
+| `←` / `→` | Change the selected eligible bidding team |
+| `Enter` | Submit a sale (confirmation applies) |
+| `N` | Mark the player No Bid (confirmation applies) |
 | `E` | Open the bid editor |
 | `P` | Pause / resume the auction |
 | `Space` | Bring up the next pending player when no player is active |
 | `Esc` | Close the bid editor or active panel |
 
-The first eligible team is highlighted automatically for each new player. The highlight does not jump to another team if eligibility changes while that player's bidding is in progress; the auctioneer can still change the team manually.
+The first eligible team is highlighted when a new player comes up. That initial selection remains stable during the player's bidding; the auctioneer can intentionally change the selected team.
 
-The browser tab intentionally has no visible favicon.
+## Technology
 
----
+| Layer | Implementation |
+|---|---|
+| Frontend | Next.js 14 App Router, React 18, TypeScript |
+| Styling | Tailwind CSS |
+| Client state | Zustand |
+| Backend API | FastAPI |
+| Persistence | SQLAlchemy async + PostgreSQL (SQLite is supported by the local Windows installer setup) |
+| Schema migrations | Alembic |
+| Live updates | WebSockets |
+| Authentication | JWT-based authentication |
+| Optional media storage | Local uploads or AWS S3 |
+| Optional email | AWS SES-compatible mail configuration |
+| Local deployment | Docker Compose or Windows NSSM services |
+| Production edge / TLS | Traefik with Let's Encrypt |
 
-## WebSocket Events
+## Quick start
 
-Connect to: `ws://your-domain/api/auction/ws/{eventId}?token=<jwt>`
+### Requirements
 
-| Event | Description |
-|-------|-------------|
-| `auction_state` | Full state snapshot on connect |
-| `player_up` | New player put up for auction |
-| `new_bid` | A captain placed a bid |
-| `player_sold` | Player sold to a captain |
-| `player_unsold` | Player went unsold |
-| `auction_paused` | Auctioneer paused the auction |
-| `auction_resumed` | Auctioneer resumed the auction |
-| `auction_completed` | Auction finished |
-| `presentation_stage_changed` | Auctioneer changed the shared presentation stage or selected squad team |
-| `presentation_drawer_changed` | Auctioneer opened or closed the Players / No Bid panel |
+- Docker Engine and Docker Compose plugin for the containerized setup; or
+- Python 3.10+ and Node.js 18+ for local development (the CI workflow currently tests Python 3.12 and Node.js 20).
+- A database supported by the configured SQLAlchemy URL.
 
----
+### Option A — Docker Compose
 
-## Testing & Development
+1. Clone the repository:
 
-### God Mode (Dev Only)
+   ```bash
+   git clone https://github.com/paragairun/Cricket-Live-Auction.git
+   cd Cricket-Live-Auction
+   ```
 
-Instantly log in as any user without password:
+2. Create the local environment file:
 
-```
-http://localhost/auth/login?godmode=YOUR_GODMODE_SECRET&email=user@example.com
-```
+   ```bash
+   cp .env.example .env
+   ```
 
-### API Documentation
+   On Windows PowerShell:
 
-- Swagger UI: `http://localhost/api/docs`
-- ReDoc: `http://localhost/api/redoc`
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-### Running Tests
+3. Review the secrets and URLs in `.env`. Then start the stack:
+
+   ```bash
+   docker compose up --build
+   ```
+
+4. Open the application:
+
+   - Frontend through Nginx: [http://localhost](http://localhost)
+   - Frontend directly: [http://localhost:3000](http://localhost:3000)
+   - Backend API: [http://localhost:8000](http://localhost:8000)
+   - API docs through the API service: [http://localhost:8000/docs](http://localhost:8000/docs)
+
+The Compose setup starts PostgreSQL, runs Alembic migrations through the migrator service, and starts the backend, frontend, and Nginx.
+
+### Option B — Local development
+
+Start PostgreSQL separately and configure `DATABASE_URL` in the backend environment. Then run the backend and frontend in separate terminals.
+
+**Backend**
 
 ```bash
-# Backend tests
 cd backend
-pytest
+python -m venv venv
 
-# Frontend tests
-cd frontend
-npm test
+# macOS / Linux
+source venv/bin/activate
+
+# Windows PowerShell
+# .\venv\Scripts\Activate.ps1
+
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
----
+**Frontend**
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_WS_URL` to match the backend / reverse-proxy endpoints used by your local setup.
+
+### Option C — Windows service installation
+
+The repository includes `install-windows.ps1` and a bundled NSSM executable for installing the backend and frontend as Windows services.
+
+Run PowerShell as Administrator from the repository root:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\install-windows.ps1
+```
+
+The installer prepares dependencies, builds the frontend, and configures the services. Review the installer and environment configuration before using it on a production machine. For an existing installation, `enable-lan.ps1` is available to configure local-network access.
+
+## Configuration
+
+Copy `.env.example` to `.env` for local development. For production, use `.env.prod` with `docker-compose.prod.yml`.
+
+Important settings:
+
+| Variable | Purpose |
+|---|---|
+| `ENVIRONMENT` | Runtime environment such as `local`, `dev`, or `prod` |
+| `SECRET_KEY` | Signing secret; use a strong unique value outside local development |
+| `GODMODE_SECRET` | Development-only God Mode secret; never enable or expose this in production |
+| `DATABASE_URL` | SQLAlchemy database connection |
+| `CORS_ORIGINS` | Allowed browser origins |
+| `NEXT_PUBLIC_API_URL` | Frontend API base URL |
+| `NEXT_PUBLIC_WS_URL` | Frontend WebSocket base URL |
+| `AUCTION_TIMER_SECONDS` | Base player auction countdown |
+| `SOFT_CLOSE_THRESHOLD_SECONDS` | Remaining-time threshold that triggers a soft close |
+| `SOFT_CLOSE_EXTENSION_SECONDS` | Initial soft-close extension |
+| `SOFT_CLOSE_SHRINK_FACTOR` | Factor used to reduce successive extensions |
+| `SOFT_CLOSE_MIN_EXTENSION_SECONDS` | Minimum soft-close extension |
+| `AWS_MAIL_ACCESS_KEY_ID`, `AWS_MAIL_SECRET_ACCESS_KEY`, `AWS_REGION`, `EMAIL_FROM` | Optional email delivery |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET_NAME` | Optional S3 media storage |
+| `PUBLIC_DOMAIN`, `TRAEFIK_ACME_EMAIL` | Production domain and TLS certificate contact |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Production PostgreSQL credentials |
+
+Generate strong secrets for any internet-accessible deployment. Do not commit `.env`, `.env.prod`, credentials, signing keys, or real participant data.
+
+### Database migrations
+
+Docker Compose runs migrations using its `migrator` service. For a manually started backend:
+
+```bash
+cd backend
+alembic upgrade head
+```
+
+## Production deployment
+
+The repository includes `docker-compose.prod.yml`, which runs the application behind Traefik and provisions HTTPS certificates through Let's Encrypt.
+
+1. Copy and configure the production environment file:
+
+   ```bash
+   cp .env.example .env.prod
+   ```
+
+2. Set a real `PUBLIC_DOMAIN`, `TRAEFIK_ACME_EMAIL`, strong `SECRET_KEY`, strong PostgreSQL password, and production frontend URLs. Set `ENVIRONMENT=prod` and configure `CORS_ORIGINS` for the production origin.
+
+3. Point the domain's DNS records to the server and allow inbound TCP ports 80 and 443.
+
+4. Build and start the production stack:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
+   ```
+
+The production Compose file runs migrations before the backend and keeps PostgreSQL on the internal Compose network. Review the deployment files and infrastructure security before exposing the service publicly.
+
+## Local projector / LAN setup
+
+A local auction host can serve a projector or spectator laptop over the same Wi-Fi network:
+
+1. Start the application on the host machine.
+2. Connect the projector laptop to the same router or the host's mobile hotspot.
+3. Find the host's LAN IPv4 address.
+4. Permit the required application ports through the host firewall for the local subnet only.
+5. Open the host address from the projector laptop and sign in with an account that has spectator access.
+6. Open the event's Spectator page and use the browser's full-screen mode.
+
+The host machine must remain powered on and the application services must remain running. This LAN arrangement does not require the projector laptop to access a public deployment. Email delivery and cloud media storage are external services; configure local alternatives if the event must operate without internet access.
+
+## WebSocket interface
+
+The auction WebSocket endpoint is:
+
+```text
+/api/auction/ws/{eventId}?token=<jwt>
+```
+
+The server sends the current auction snapshot when a client connects and broadcasts auction / presentation changes to connected clients. Event names used by the frontend include:
+
+| Event | Purpose |
+|---|---|
+| `auction_state` | Current auction snapshot |
+| `player_up` | Player brought up for auction |
+| `new_bid` | Bid accepted |
+| `player_sold` | Player sold |
+| `player_unsold` | Player marked unsold |
+| `auction_paused` | Auction paused |
+| `auction_resumed` | Auction resumed |
+| `auction_completed` | Auction completed |
+| `presentation_stage_changed` | Shared presentation stage / squad selection changed |
+| `presentation_drawer_changed` | Players / No Bid presentation panel changed |
+
+Use the backend implementation as the authoritative contract when integrating another client.
+
+## Tests and quality checks
+
+The GitHub Actions workflow runs backend tests, frontend unit tests, and a frontend production build.
+
+Run the same checks locally:
+
+**Backend**
+
+```bash
+cd backend
+pip install -r requirements.txt
+PYTHONPATH=. pytest -q
+```
+
+**Frontend**
+
+```bash
+cd frontend
+npm install
+npm test
+npm run build
+```
+
+The frontend test suite uses Vitest. Backend tests use pytest.
+
+## Repository structure
+
+```text
+.
+├── backend/
+│   ├── app/
+│   │   ├── api/           # Authentication, admin, events, organizer, auction APIs
+│   │   ├── core/          # Configuration, database, security, dependencies
+│   │   ├── models/        # Database models
+│   │   ├── schemas/       # API schemas
+│   │   ├── services/      # Auction engine, timer, bid rules, mail, storage
+│   │   └── ws/            # WebSocket connection manager
+│   ├── alembic/           # Database migrations
+│   └── tests/             # Backend tests
+├── frontend/
+│   ├── app/               # Next.js routes
+│   ├── components/        # Shared UI and auction presentation
+│   ├── lib/               # API helpers and shared utilities
+│   └── store/             # Zustand state stores
+├── readme_asset/          # Documentation screenshots
+├── docker-compose.yml
+├── docker-compose.prod.yml
+├── .env.example
+└── install-windows.ps1
+```
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+1. Fork the repository.
+2. Create a focused feature branch.
+3. Make the change and add or update tests.
+4. Run the backend tests, frontend tests, and frontend production build.
+5. Open a pull request describing the user-visible change and test results.
 
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
----
+For UI changes, include updated screenshots for every page affected. For auction or synchronization changes, include the relevant backend and frontend tests.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+See [LICENSE](LICENSE) for the project license.
 
 ---
-
-## Acknowledgments
-
-- Inspired by IPL player auctions
-- Built with ❤️ for cricket lovers
-
----
-
-## Contact & Support
 
 <div align="center">
 
-**A project by Padmajak Innovations**
-
-Have questions? Need help?
-
-For questions or support, please contact the repository maintainers.
-
----
-
-**⭐ Star this repo if you find it useful!**
-
-[Report Bug](https://github.com/AuctionApp/cricket-auction/issues) · [Request Feature](https://github.com/AuctionApp/cricket-auction/issues)
+**Cricket Live Auction · Padmajak Innovations**
 
 </div>
-
-
-## Local projector setup (no internet required during the auction)
-
-The auctioneer laptop runs the complete application and acts as the local server. The projector laptop only opens the read-only spectator page.
-
-1. On the host laptop, connect both laptops to the same Wi-Fi router or turn on the host laptop's mobile hotspot and connect the projector laptop to it.
-2. Start the app on the host laptop with `docker compose up -d`. The database, API, frontend and Nginx run locally.
-3. Find the host laptop's Wi-Fi / hotspot IPv4 address with `ipconfig` (Windows) or `ip addr` (Linux/macOS).
-4. Allow inbound TCP port **80** through the host laptop firewall, limited to the local subnet. In elevated PowerShell: `New-NetFirewallRule -DisplayName "Cricket Auction LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80 -RemoteAddress LocalSubnet -Profile Any`.
-5. On the host laptop, open `http://localhost`. On the projector laptop, open `http://<HOST-LAN-IP>`, sign in with a spectator account and open the event's **Spectate** page.
-6. Put the spectator browser into full-screen mode (F11 on Windows). The screen follows the auctioneer's Welcome, Team Intro, Live Auction and Squad Overview stage selections in real time.
-
-No public internet connection is used between the two laptops. The host laptop must stay powered on with Docker services running. For a fully offline event, pre-pull/build the Docker images and install dependencies before arriving at the venue. Email delivery and cloud-hosted S3 media are optional external services; use local uploads and disable email-dependent workflows for an offline-only event.
-
-
-### Windows NSSM installation
-
-For the Windows service installation, the host laptop can serve the projector directly without Docker or Nginx:
-
-1. Run `install-windows.ps1` as Administrator for a fresh install. The installer binds the frontend/backend to the LAN interface and adds inbound firewall rules restricted to the local subnet.
-2. For an existing NSSM installation, run `enable-lan.ps1` from the repository folder in an elevated PowerShell window. It updates both services and restarts them.
-3. Connect both laptops to the same router or host laptop's mobile hotspot. On the host, run `ipconfig` and note the IPv4 address of the active Wi-Fi/hotspot adapter.
-4. On the projector laptop, open `http://<HOST-LAN-IP>:3000`, sign in with an existing spectator account, and open the event's Spectate page.
-5. Use F11 for browser full-screen mode.
-
-The Windows firewall rules allow only devices on the local subnet to reach ports 3000 and 8000. Create user accounts and sign in before the event if you also need to avoid email-dependent registration/reset flows. Password login itself works locally.
