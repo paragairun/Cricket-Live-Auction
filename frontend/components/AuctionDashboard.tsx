@@ -43,6 +43,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
       deadlineEpoch: state.deadlineEpoch,
       players: state.players,
       presentationStage: state.presentationStage,
+      presentationDrawer: state.presentationDrawer,
       rtm: state.rtm,
       rules: state.rules,
       teams: state.teams,
@@ -121,9 +122,15 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   };
   const [showEditBidModal, setShowEditBidModal] = useState(false);
   const [editBidInput, setEditBidInput] = useState("");
-  const [activeDrawerTab, setActiveDrawerTab] = useState<
+  const [activeDrawerTab, setLocalActiveDrawerTab] = useState<
     "none" | "sold" | "unsold" | "available" | "teams" | "squads"
   >("none");
+  const setActiveDrawerTab = useCallback((tab: "none" | "sold" | "unsold" | "available" | "teams" | "squads") => {
+    setLocalActiveDrawerTab(tab);
+    if (readOnly) return;
+    const drawer = tab === "sold" ? "players" : tab === "unsold" ? "no_bid" : "none";
+    void api.patch(\`/auction/events/\${eid}/presentation-drawer\`, { drawer }).catch(() => {});
+  }, [eid, readOnly]);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<number | "all">("all");
   const [selectedSquadTeamId, setSelectedSquadTeamId] = useState<number | null>(null);
   const [busyAction, setBusyAction] = useState(false);
@@ -265,7 +272,15 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   useEffect(() => {
     if (readOnly) {
       setShowTeamIntroduction(store.presentationStage === "intro");
-      setActiveDrawerTab(store.presentationStage === "squads" ? "squads" : "none");
+      setLocalActiveDrawerTab(
+        store.presentationStage === "squads"
+          ? "squads"
+          : store.presentationDrawer === "players"
+            ? "sold"
+            : store.presentationDrawer === "no_bid"
+              ? "unsold"
+              : "none"
+      );
       return;
     }
     if (!hasAccess) return;
@@ -484,6 +499,9 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             if (msg.selected_team_id != null) {
               setSelectedSquadTeamId(Number(msg.selected_team_id));
             }
+            break;
+          case "presentation_drawer_changed":
+            useAuctionStore.getState().setFullState({ presentation_drawer: msg.drawer });
             break;
           case "auction_settings_updated":
             setAutoAdvance(Boolean(msg.auto_advance));
