@@ -70,8 +70,11 @@ export default function AuctioneerPage() {
   >({});
 
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
+  // Let the single eligibility effect below choose the first valid bidder.
+  // Selecting teams[0] here races the eligibility calculation and can leave
+  // an ineligible team selected until another state change.
   const selectFirstTeam = () => {
-    setSelectedTeamId(useAuctionStore.getState().teams[0]?.id ?? null);
+    setSelectedTeamId(null);
   };
 
   const [teamStripPage, setTeamStripPage] = useState(0);
@@ -1009,6 +1012,7 @@ export default function AuctioneerPage() {
         ? store.teams
         : store.teams.filter(
             (team) =>
+              team.id !== displayActiveAP.current_bid_team_id &&
               team.player_count < team.max_players &&
               getTeamMaxBid(team) >= (isOpeningBid ? activeBasePrice : nextBidAmount)
           ),
