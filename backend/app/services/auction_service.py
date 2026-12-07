@@ -574,14 +574,19 @@ async def start_auction(event_id: int, db: AsyncSession, actor: User | None = No
 
     was_first_start = event.status == AuctionStatus.ready
 
+    # Practice copies deliberately have no scheduled_at value, so they can
+    # start at any time. For scheduled live auctions, allow the auctioneer to
+    # begin setup and introductions up to two hours before the published time.
     if event.scheduled_at is not None and was_first_start:
         now = datetime.now(timezone.utc)
         scheduled = event.scheduled_at
         if scheduled.tzinfo is None:
             scheduled = scheduled.replace(tzinfo=timezone.utc)
-        if now < scheduled:
+        earliest_start = scheduled - timedelta(hours=2)
+        if now < earliest_start:
             raise AuctionError(
-                f"Auction is scheduled for {scheduled.isoformat()} and cannot start before then"
+                "This auction can be started from "
+                f"{earliest_start.isoformat()} (2 hours before its scheduled time)"
             )
 
     active_player = await _load_active_player(db, event_id)
