@@ -1173,6 +1173,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     busyAction,
     showEditBidModal,
     activeDrawerTab,
+    setActiveDrawerTab,
     displayActiveAP,
     pendingPlayers,
     eligibleBidTeams,
