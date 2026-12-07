@@ -1433,6 +1433,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               {store.rtm.stage === "offered" && (
                 <div className="flex items-center gap-2">
                   <button
+                    hidden={readOnly}
                     onClick={() => rtmAction("exercise")}
                     disabled={busyAction}
                     className="bg-blue-500 hover:bg-blue-400 text-white font-bold px-2.5 py-1 rounded text-xs"
@@ -1440,6 +1441,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                     Exercise RTM
                   </button>
                   <button
+                    hidden={readOnly}
                     onClick={() => rtmAction("decline")}
                     disabled={busyAction}
                     className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 px-2.5 py-1 rounded text-xs"
@@ -1452,6 +1454,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               {store.rtm.stage === "raise_offered" && (
                 <div className="flex items-center gap-2">
                   <input
+                    hidden={readOnly}
                     type="number"
                     value={rtmRaiseAmount}
                     onChange={(e) => setRtmRaiseAmount(e.target.value)}
@@ -1459,8 +1462,9 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                     className="bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-xs w-28"
                   />
                   <button
+                    hidden={readOnly}
                     onClick={() => {
-                      const amount = parseInt(rtmRaiseAmount, 10);
+                      const amount = parseInt(rtmRaiseAmount, 10);}
                       if (!Number.isFinite(amount)) {
                         setActionError("Enter the raised amount");
                         return;
@@ -1475,6 +1479,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                     Raise
                   </button>
                   <button
+                    hidden={readOnly}
                     onClick={() => rtmAction("skip-raise")}
                     disabled={busyAction}
                     className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 px-2.5 py-1 rounded text-xs"
@@ -1487,6 +1492,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               {store.rtm.stage === "match_offered" && (
                 <div className="flex items-center gap-2">
                   <button
+                    hidden={readOnly}
                     onClick={() => rtmAction("match")}
                     disabled={busyAction}
                     className="bg-blue-500 hover:bg-blue-400 text-white font-bold px-2.5 py-1 rounded text-xs"
@@ -1494,6 +1500,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                     Match
                   </button>
                   <button
+                    hidden={readOnly}
                     onClick={() => rtmAction("no-match")}
                     disabled={busyAction}
                     className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 px-2.5 py-1 rounded text-xs"
@@ -1633,10 +1640,11 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
 
                 <div className="flex items-center gap-3">
                   {unsoldPlayers.length > 0 && pendingPlayers.length === 0 && status === "active" && (
-                    <button type="button" onClick={reAuctionAllUnsold} disabled={busyAction || !!displayActiveAP} className="text-[11px] text-amber-300 underline hover:text-amber-200 disabled:opacity-100">re-auction unsold</button>
+                    <button hidden={readOnly} type="button" onClick={reAuctionAllUnsold} disabled={busyAction || !!displayActiveAP} className="text-[11px] text-amber-300 underline hover:text-amber-200 disabled:opacity-100">re-auction unsold</button>
                   )}
-                  <button type="button" onClick={() => { setSelectedSquadTeamId(store.teams[0]?.id ?? null); setActiveDrawerTab("squads"); }} className="text-[11px] text-white underline hover:text-amber-200 font-medium">Squad Overview</button>
+                  <button hidden={readOnly} type="button" onClick={() => { setSelectedSquadTeamId(store.teams[0]?.id ?? null); setActiveDrawerTab("squads"); }} className="text-[11px] text-white underline hover:text-amber-200 font-medium">Squad Overview</button>
                   <button
+                    hidden={readOnly}
                     type="button"
                     onClick={() => setActiveDrawerTab(activeDrawerTab === "available" ? "none" : "available")}
                     className="text-[11px] text-white underline hover:text-amber-200 font-medium"
@@ -1885,6 +1893,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
           <div className={`relative bg-slate-900 border border-slate-700 rounded-2xl w-full ${activeDrawerTab === "squads" ? "max-w-[96vw] h-[94vh] max-h-[1100px]" : "max-w-2xl max-h-[80vh]"} flex flex-col overflow-hidden shadow-2xl`}>
             {activeDrawerTab === "squads" ? (
               <button
+                hidden={readOnly}
                 onClick={() => setActiveDrawerTab("none")}
                 aria-label="Close Squad Overview"
                 className="absolute right-3 top-3 z-30 flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/80 text-slate-300 text-lg font-bold shadow-lg ring-1 ring-white/15 hover:bg-slate-800 hover:text-white"
@@ -1999,6 +2008,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                           </p>
                         </div>
                         <button
+                          hidden={readOnly}
                           onClick={() => handlePickPlayer(p.id)}
                           disabled={status !== "active" || busyAction}
                           className="bg-amber-400 hover:bg-amber-300 disabled:opacity-100 text-slate-950 font-extrabold text-xs px-3 py-1.5 rounded-lg"
