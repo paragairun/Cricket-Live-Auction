@@ -891,6 +891,24 @@ async def export_completed_squad_report(
     )
     teams = result.scalars().all()
     summary, player_rows, team_rows = _squad_report_rows(teams)
+    registrations_result = await db.execute(
+        select(AuctionPlayer).where(AuctionPlayer.event_id == event_id)
+    )
+    registrations = {ap.player_id: ap for ap in registrations_result.scalars().all()}
+    categories_result = await db.execute(
+        select(PlayerCategory).where(PlayerCategory.event_id == event_id)
+    )
+    categories = {category.id: category for category in categories_result.scalars().all()}
+    for row in player_rows:
+        registration = registrations.get(next(
+            (tp.player_id for team_data in team_rows for tp in (team_data["team"].players or [])
+             if tp.player and tp.player.name == row["player"] and team_data["team"].name == row["team"]),
+            -1,
+        ))
+        if registration:
+            row["base_price"] = registration.base_price
+            category = categories.get(registration.category_id)
+            row["category"] = category.name if category else "—"
 
     if format == "xlsx":
         if not HAS_OPENPYXL:
