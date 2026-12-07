@@ -1083,16 +1083,6 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
         event.metaKey
       ) return;
 
-      const target = event.target;
-      if (target instanceof HTMLElement) {
-        if (
-          target.isContentEditable ||
-          target.closest(
-            "input, textarea, select, [contenteditable='true'], [role='textbox'], button, a, [role='button']"
-          )
-        ) return;
-      }
-
       const key = event.key.toLowerCase();
       if (key === "escape") {
         if (showEditBidModal) {
@@ -1103,6 +1093,16 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
           setActiveDrawerTab("none");
         }
         return;
+      }
+
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        if (
+          target.isContentEditable ||
+          target.closest(
+            "input, textarea, select, [contenteditable='true'], [role='textbox'], button, a, [role='button']"
+          )
+        ) return;
       }
 
       if (status === "active" && key === "arrowup") {
