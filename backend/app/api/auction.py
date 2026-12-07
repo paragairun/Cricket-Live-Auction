@@ -79,6 +79,7 @@ class AutoAdvanceUpdate(BaseModel):
 
 class PresentationStageUpdate(BaseModel):
     stage: Literal["welcome", "intro", "auction", "squads"]
+    selected_team_id: int | None = None
 
 # Operator-only dependency, reused across every mutating endpoint below.
 OperatorCtx = Depends(require_event_access(*AUCTION_OPERATORS))
@@ -116,15 +117,30 @@ async def update_presentation_stage(
     ctx: EventContext = OperatorCtx,
     db: AsyncSession = Depends(get_db),
 ):
-    """Persist and broadcast the operator-selected projector screen."""
+    """Persist and broadcast the operator-selected projector screen and squad."""
     ctx.event.presentation_stage = payload.stage
+    if payload.selected_team_id is not None:
+        team_exists = await db.scalar(
+            select(Team.id).where(
+                Team.id == payload.selected_team_id,
+                Team.event_id == event_id,
+            )
+        )
+        if team_exists is None:
+            raise HTTPException(status_code=400, detail="Selected squad does not belong to this event")
+        ctx.event.selected_squad_team_id = payload.selected_team_id
     await db.commit()
     await manager.broadcast(event_id, {
         "type": "presentation_stage_changed",
         "event_id": event_id,
         "stage": payload.stage,
+        "selected_team_id": ctx.event.selected_squad_team_id,
     })
-    return {"event_id": event_id, "stage": payload.stage}
+    return {
+        "event_id": event_id,
+        "stage": payload.stage,
+        "selected_team_id": ctx.event.selected_squad_team_id,
+    }
 
 
 @router.get("/events/{event_id}/summary")
