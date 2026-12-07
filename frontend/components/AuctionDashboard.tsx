@@ -912,13 +912,13 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   const canAdjustPrice = !!displayActiveAP;
 
   const handleNoBid = async () => {
-    if (!displayActiveAP) return;
-    if (displayActiveAP.current_bid_team_id) {
-      const ok = confirm(
-        "A team currently holds a bid. Are you sure you want to mark this player NO BID?"
-      );
-      if (!ok) return;
-    }
+    if (!displayActiveAP || busyAction) return;
+    const ok = confirm(
+      displayActiveAP.current_bid_team_id
+        ? "A team currently holds a bid. Mark this player NO BID and cancel the leading bid?"
+        : "Mark this player NO BID?"
+    );
+    if (!ok) return;
     setBusyAction(true);
     try {
       await postIdempotent(`/auction/events/${eid}/hammer`);
@@ -933,7 +933,14 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   };
 
   const handleSubmit = async () => {
-    if (!displayActiveAP?.current_bid_team_id) return;
+    if (!displayActiveAP?.current_bid_team_id || busyAction) return;
+    const leadingTeamName =
+      store.teams.find((team) => team.id === displayActiveAP.current_bid_team_id)?.name ??
+      "the leading team";
+    const ok = confirm(
+      `Confirm sale of ${activeInfo?.name ?? "this player"} to ${leadingTeamName} for ₹${formatMoney(displayActiveAP.current_bid)}?`
+    );
+    if (!ok) return;
     setBusyAction(true);
     try {
       // The hammer response is authoritative. Do not use a potentially stale
@@ -1062,32 +1069,109 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     }
   }, [displayActiveAP?.id, eligibleBidTeams, selectedTeamId]);
 
-  // Auctioneer keyboard shortcuts. Ignore typing/editing contexts so arrow
-  // keys remain usable in bid fields and other controls.
+  // Auctioneer keyboard shortcuts. Ignore typing/editing contexts and
+  // focused controls so native text editing and button activation still work.
   useEffect(() => {
-    if (readOnly || status !== "active") return;
+    if (readOnly) return;
 
     const handleAuctionKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
-      const target = event.target;
       if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.closest("input, textarea, select, [contenteditable='true'], [role='textbox']"))
+        event.defaultPrevented ||
+        event.repeat ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
       ) return;
 
-      if (event.key === "ArrowUp") {
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        if (
+          target.isContentEditable ||
+          target.closest(
+            "input, textarea, select, [contenteditable='true'], [role='textbox'], button, a, [role='button']"
+          )
+        ) return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (key === "escape") {
+        if (showEditBidModal) {
+          event.preventDefault();
+          setShowEditBidModal(false);
+        } else if (activeDrawerTab !== "none") {
+          event.preventDefault();
+          setActiveDrawerTab("none");
+        }
+        return;
+      }
+
+      if (status === "active" && key === "arrowup") {
         event.preventDefault();
-        void handleBidUp();
-      } else if (event.key === "ArrowDown") {
+        if (!busyAction) void handleBidUp();
+      } else if (status === "active" && key === "arrowdown") {
         event.preventDefault();
-        void handleBidDown();
+        if (!busyAction) void handleBidDown();
+      } else if (status === "active" && key === "enter") {
+        event.preventDefault();
+        if (!busyAction) void handleSubmit();
+      } else if (status === "active" && key === "n") {
+        event.preventDefault();
+        if (!busyAction) void handleNoBid();
+      } else if (status === "active" && key === "e") {
+        event.preventDefault();
+        if (!busyAction) handleOpenEditBid();
+      } else if (key === "p" && (status === "active" || status === "paused")) {
+        event.preventDefault();
+        if (!busyAction) {
+          if (status === "active") void pauseAuction();
+          else void startAuction();
+        }
+      } else if (status === "active" && key === " " && !displayActiveAP) {
+        const nextPlayer = pendingPlayers[0];
+        if (nextPlayer && !busyAction) {
+          event.preventDefault();
+          void handlePickPlayer(nextPlayer.id);
+        }
+      } else if (
+        status === "active" &&
+        (key === "arrowleft" || key === "arrowright") &&
+        eligibleBidTeams.length > 0
+      ) {
+        event.preventDefault();
+        const currentIndex = eligibleBidTeams.findIndex(
+          (team) => team.id === selectedTeamId
+        );
+        const direction = key === "arrowright" ? 1 : -1;
+        const nextIndex =
+          currentIndex < 0
+            ? 0
+            : (currentIndex + direction + eligibleBidTeams.length) %
+              eligibleBidTeams.length;
+        setSelectedTeamId(eligibleBidTeams[nextIndex].id);
       }
     };
 
     window.addEventListener("keydown", handleAuctionKeyDown);
     return () => window.removeEventListener("keydown", handleAuctionKeyDown);
-  }, [readOnly, status, handleBidUp, handleBidDown]);
+  }, [
+    readOnly,
+    status,
+    busyAction,
+    showEditBidModal,
+    activeDrawerTab,
+    displayActiveAP,
+    pendingPlayers,
+    eligibleBidTeams,
+    selectedTeamId,
+    handleBidUp,
+    handleBidDown,
+    handleSubmit,
+    handleNoBid,
+    handleOpenEditBid,
+    pauseAuction,
+    startAuction,
+    handlePickPlayer,
+  ]);
 
   const leadingTeam = displayActiveAP?.current_bid_team_id
     ? store.teams.find((t) => t.id === displayActiveAP.current_bid_team_id)
