@@ -1487,6 +1487,17 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                   {status === "active" || status === "paused" ? "LIVE" : "READY"}
                 </span>
               </div>
+              {!readOnly && (
+                <a
+                  href={`/auction/${eid}/spectate`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-sky-300 hover:text-sky-200 hover:underline"
+                  title="Open the live spectator dashboard in a new tab"
+                >
+                  Spectator view <span aria-hidden="true">↗</span>
+                </a>
+              )}
             </div>
           </div>
 
