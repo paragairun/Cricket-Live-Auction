@@ -113,7 +113,7 @@ export default function AdminSettingsPage() {
             </div>
           )}
 
-          <button className="btn-primary" onClick={save} disabled={loading || saving || timezone === savedTimezone}>
+          <button className="btn-primary disabled:opacity-100" onClick={save} disabled={loading || saving || timezone === savedTimezone}>
             {saving ? "Saving..." : "Save Default Time Zone"}
           </button>
         </section>
