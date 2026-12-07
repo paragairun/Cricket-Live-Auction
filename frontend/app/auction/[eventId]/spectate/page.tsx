@@ -10,6 +10,7 @@ import brandLogo from "@/asset/Logo Png (3).png";
 import { formatInTimeZone } from "@/lib/timezone";
 import TeamIntroductionCeremony from "@/components/TeamIntroductionCeremony";
 import AuctionPlayerShowcase from "@/components/AuctionPlayerShowcase";
+import { getMinimumAuctionBasePrice, getRemainingAuctionReserveSlots } from "@/lib/auctionPurse";
 
 interface CompletedSummary {
   highest_bid_player: { player_name: string; sold_price: number; team_name: string } | null;
@@ -62,6 +63,7 @@ export default function SpectatePage() {
   const [teamStripPage, setTeamStripPage] = useState(0);
   const [teamStripProgress, setTeamStripProgress] = useState(0);
   const teamStripProgressRef = useRef(0);
+  const teamStripBidHoldUntilRef = useRef(0);
   const [saleCelebration, setSaleCelebration] = useState<{
     playerName: string;
     teamName: string;
@@ -314,7 +316,7 @@ export default function SpectatePage() {
   // clock does not drift and a reconnecting viewer is immediately correct.
   // 1.x relied on a timer_tick broadcast once a second.
   useEffect(() => {
-    if (store.deadlineEpoch == null) {
+    if (store.noTimer || store.deadlineEpoch == null) {
       setSpectateSecondsLeft(null);
       return;
     }
@@ -325,7 +327,21 @@ export default function SpectatePage() {
     tick();
     const id = setInterval(tick, 250);
     return () => clearInterval(id);
-  }, [store.deadlineEpoch, store.clockOffset]);
+  }, [store.deadlineEpoch, store.clockOffset, store.noTimer]);
+
+  const auctionCaptainIds = new Set(
+    store.teams
+      .map((team) => Number(team.captain_id))
+      .filter((id) => Number.isFinite(id) && id > 0)
+  );
+  const minAuctionBasePrice = getMinimumAuctionBasePrice(
+    store.players,
+    auctionCaptainIds,
+    (player) => {
+      const category = store.categories.find((item) => item.id === player.category_id);
+      return category?.base_price && category.base_price > 0 ? category.base_price : player.base_price;
+    }
+  );
 
   // Match the auctioneer's six-team pages and seven-second rotation.
   const teamStripPageCount = Math.max(1, Math.ceil(store.teams.length / 6));
@@ -343,6 +359,11 @@ export default function SpectatePage() {
     const tickMs = 250;
     const rotationMs = 7000;
     const id = window.setInterval(() => {
+      if (Date.now() < teamStripBidHoldUntilRef.current) {
+        teamStripProgressRef.current = 0;
+        setTeamStripProgress(0);
+        return;
+      }
       const next = teamStripProgressRef.current + (tickMs / rotationMs) * 100;
       if (next >= 100) {
         teamStripProgressRef.current = 0;
@@ -364,6 +385,7 @@ export default function SpectatePage() {
     setTeamStripPage(Math.floor(index / 6));
     teamStripProgressRef.current = 0;
     setTeamStripProgress(0);
+    teamStripBidHoldUntilRef.current = Date.now() + 15000;
   }, [displayAP?.current_bid_team_id, displayAP?.current_bid, store.teams]);
 
   useEffect(() => () => {
@@ -378,16 +400,12 @@ export default function SpectatePage() {
       : undefined);
   const timer = spectateSecondsLeft ?? 0;
   const timerColor = timer > 30 ? "text-green-400" : timer > 10 ? "text-amber-400" : "text-red-400 animate-pulse";
-  const captainIds = new Set(
-    store.teams
-      .map((t) => t.captain_id)
-      .filter((id): id is number => id !== null)
-  );
-  const soldPlayers = store.players.filter((p) => p.status === "sold");
+  const captainIds = auctionCaptainIds;
+  const soldPlayers = store.players.filter((p) => p.status === "sold" && !captainIds.has(Number(p.player_id)));
   const pendingPlayers = store.players.filter(
-    (p) => p.status === "pending" && !captainIds.has(p.player_id)
+    (p) => p.status === "pending" && !captainIds.has(Number(p.player_id))
   );
-  const unsoldPlayers = store.players.filter((p) => p.status === "unsold");
+  const unsoldPlayers = store.players.filter((p) => p.status === "unsold" && !captainIds.has(Number(p.player_id)));
   const pendingCount = pendingPlayers.length;
 
   // Teams are identified by their own id now, not by their captain's user id.
@@ -617,7 +635,15 @@ export default function SpectatePage() {
                     {stripTeams.map((team) => {
                       const leading = displayAP?.current_bid_team_id === team.id;
                       const remaining = team.budget - team.spent;
-                      const maxBid = Math.max(0, remaining - Math.max(0, (store.rules?.team_min_players ?? 0) - team.player_count - (team.captain_id != null ? 1 : 0)) * Math.min(...store.players.filter((player) => player.status !== "sold" && player.status !== "unsold").map((player) => player.base_price), 0));
+                      const reserveSlots = getRemainingAuctionReserveSlots(
+                        store.rules?.team_min_players ?? 0,
+                        team.player_count,
+                        team.captain_id != null
+                      );
+                      const slotsLeft = Math.max(0, team.max_players - team.player_count);
+                      const maxBid = slotsLeft > 0
+                        ? Math.max(0, remaining - reserveSlots * minAuctionBasePrice)
+                        : 0;
                       return (
                         <div key={team.id} className={`min-w-0 border px-3 py-2.5 ${leading ? "border-amber-300 bg-black/75 ring-1 ring-amber-300/60" : "border-white/20 bg-black/45"}`}>
                           <div className="flex items-center gap-2">
