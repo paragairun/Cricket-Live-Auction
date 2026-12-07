@@ -15,6 +15,7 @@ import { incrementFor } from "@/lib/bidRules";
 import { formatAuctionPrice } from "@/lib/formatAuctionPrice";
 import { getMinimumAuctionBasePrice, getRemainingAuctionReserveSlots } from "@/lib/auctionPurse";
 import TeamIntroductionCeremony from "@/components/TeamIntroductionCeremony";
+import PresentationStageControls from "@/components/PresentationStageControls";
 import { createTeamIntroAudioController, type TeamIntroAudioController } from "@/components/teamIntroductionAudio";
 
 interface PlayerDetail {
@@ -430,6 +431,9 @@ export default function AuctioneerPage() {
             setStatus("completed");
             useAuctionStore.getState().setFullState({ status: "completed" });
             break;
+          case "presentation_stage_changed":
+            useAuctionStore.getState().setPresentationStage(msg.stage);
+            break;
           case "auction_settings_updated":
             setAutoAdvance(Boolean(msg.auto_advance));
             break;
@@ -637,6 +641,10 @@ export default function AuctioneerPage() {
         }
       }
       await api.post(`/auction/events/${eid}/start`);
+      if (shouldIntroduceTeams) {
+        await api.patch(`/auction/events/${eid}/presentation-stage`, { stage: "intro" });
+        useAuctionStore.getState().setPresentationStage("intro");
+      }
       // The connected WebSocket owns the live snapshot and player_up events.
       setStatus("active");
       if (shouldIntroduceTeams) setShowTeamIntroduction(true);
@@ -1108,6 +1116,21 @@ export default function AuctioneerPage() {
   if (status !== "active" && !showTeamIntroduction) {
     return (
       <div className="relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white">
+        <PresentationStageControls
+          eventId={eid}
+          stage={store.presentationStage}
+          onStageChange={(stage) => {
+            useAuctionStore.getState().setPresentationStage(stage);
+            if (stage === "intro") {
+              setShowTeamIntroduction(true);
+              setTeamIntroAudio(null);
+            } else {
+              teamIntroAudio?.stop();
+              setShowTeamIntroduction(false);
+              setTeamIntroAudio(null);
+            }
+          }}
+        />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,rgba(180,112,26,0.22),transparent_55%),linear-gradient(135deg,#080b12_0%,#10151f_55%,#08090d_100%)]" />
         {resolvedBgUrl && (
           <div
@@ -1226,6 +1249,21 @@ export default function AuctioneerPage() {
 
   return (
     <div className="h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none">
+      <PresentationStageControls
+        eventId={eid}
+        stage={store.presentationStage}
+        onStageChange={(stage) => {
+          useAuctionStore.getState().setPresentationStage(stage);
+          if (stage === "intro") {
+            setShowTeamIntroduction(true);
+            setTeamIntroAudio(null);
+          } else {
+            teamIntroAudio?.stop();
+            setShowTeamIntroduction(false);
+            setTeamIntroAudio(null);
+          }
+        }}
+      />
       {showTeamIntroduction && (
         <TeamIntroductionCeremony
           teams={store.teams}
