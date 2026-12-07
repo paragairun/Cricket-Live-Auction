@@ -2194,7 +2194,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                         >
                           {team.name}
                         </button>
-                      )}
+                      )
                     ))}
                   </nav>
                   {(() => {
