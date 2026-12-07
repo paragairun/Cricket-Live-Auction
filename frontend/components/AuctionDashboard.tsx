@@ -135,6 +135,11 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     ]);
 
     useAuctionStore.getState().setFullState(data);
+    if (data.selected_squad_team_id != null) {
+      setSelectedSquadTeamId(Number(data.selected_squad_team_id));
+    } else if (data.teams?.[0]?.id != null) {
+      setSelectedSquadTeamId(Number(data.teams[0].id));
+    }
 
     setStatus(data.status);
     setAutoAdvance(Boolean(data.auto_advance ?? true));
@@ -264,21 +269,26 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
       return;
     }
     if (!hasAccess) return;
-    if (store.presentationStage === desiredPresentationStage) {
+    const syncKey = `${desiredPresentationStage}:${desiredPresentationStage === "squads" ? selectedSquadTeamId ?? "" : ""}`;
+    if (
+      store.presentationStage === desiredPresentationStage &&
+      (desiredPresentationStage !== "squads" || selectedSquadTeamId == null)
+    ) {
       presentationStageSyncRef.current = null;
       return;
     }
-    if (presentationStageSyncRef.current === desiredPresentationStage) return;
+    if (presentationStageSyncRef.current === syncKey) return;
 
-    presentationStageSyncRef.current = desiredPresentationStage;
+    presentationStageSyncRef.current = syncKey;
     api.patch(`/auction/events/${eid}/presentation-stage`, {
       stage: desiredPresentationStage,
+      selected_team_id: desiredPresentationStage === "squads" ? selectedSquadTeamId : null,
     }).then(() => {
       useAuctionStore.getState().setPresentationStage(desiredPresentationStage);
     }).catch(() => {
       presentationStageSyncRef.current = null;
     });
-  }, [eid, hasAccess, desiredPresentationStage, store.presentationStage, readOnly]);
+  }, [eid, hasAccess, desiredPresentationStage, store.presentationStage, selectedSquadTeamId, readOnly]);
 
   useEffect(() => {
     if (!hasAccess || status === "completed") return;
@@ -471,6 +481,9 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             break;
           case "presentation_stage_changed":
             useAuctionStore.getState().setPresentationStage(msg.stage);
+            if (msg.selected_team_id != null) {
+              setSelectedSquadTeamId(Number(msg.selected_team_id));
+            }
             break;
           case "auction_settings_updated":
             setAutoAdvance(Boolean(msg.auto_advance));
