@@ -81,6 +81,10 @@ class PresentationStageUpdate(BaseModel):
     stage: Literal["welcome", "intro", "auction", "squads"]
     selected_team_id: int | None = None
 
+
+class PresentationDrawerUpdate(BaseModel):
+    drawer: Literal["none", "players", "no_bid"]
+
 # Operator-only dependency, reused across every mutating endpoint below.
 OperatorCtx = Depends(require_event_access(*AUCTION_OPERATORS))
 # Any authenticated user, with their event-scoped roles resolved.
