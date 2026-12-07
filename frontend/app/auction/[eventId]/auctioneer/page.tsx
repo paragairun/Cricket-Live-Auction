@@ -249,8 +249,6 @@ export default function AuctioneerPage() {
       setShowTeamIntroduction(true);
     } else {
       setShowTeamIntroduction(false);
-      teamIntroAudio?.stop();
-      setTeamIntroAudio(null);
     }
   }, [store.presentationStage]);
 
