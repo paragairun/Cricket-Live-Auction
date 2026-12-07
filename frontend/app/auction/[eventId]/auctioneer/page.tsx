@@ -43,6 +43,7 @@ export default function AuctioneerPage() {
       clockOffset: state.clockOffset,
       deadlineEpoch: state.deadlineEpoch,
       players: state.players,
+      presentationStage: state.presentationStage,
       rtm: state.rtm,
       rules: state.rules,
       teams: state.teams,
