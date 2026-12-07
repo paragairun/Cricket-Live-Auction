@@ -1476,7 +1476,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               <h1 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white truncate leading-none">
                 {eventName}
               </h1>
-              <div className="text-[9px] font-bold uppercase tracking-widest mt-0.5 leading-none">
+              <div className="mt-0.5 flex items-center gap-2 text-[9px] font-bold uppercase tracking-widest leading-none">
                 <span
                   className={
                     status === "active" || status === "paused"
@@ -1486,18 +1486,18 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                 >
                   {status === "active" || status === "paused" ? "LIVE" : "READY"}
                 </span>
+                {!readOnly && (
+                  <a
+                    href={`/auction/${eid}/spectate`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-sky-300 normal-case tracking-normal hover:text-sky-200 hover:underline"
+                    title="Open the live spectator dashboard in a new tab"
+                  >
+                    Spectator view <span aria-hidden="true">↗</span>
+                  </a>
+                )}
               </div>
-              {!readOnly && (
-                <a
-                  href={`/auction/${eid}/spectate`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-sky-300 hover:text-sky-200 hover:underline"
-                  title="Open the live spectator dashboard in a new tab"
-                >
-                  Spectator view <span aria-hidden="true">↗</span>
-                </a>
-              )}
             </div>
           </div>
 
