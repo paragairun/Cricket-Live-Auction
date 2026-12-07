@@ -1735,42 +1735,42 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             {!readOnly && (
               <div className="grid grid-cols-3 gap-2">
                 <button
-                type="button"
-                onClick={handleBidUp}
-                disabled={!canAdjustPrice}
-                className="bg-black/90 hover:bg-black disabled:opacity-100 border border-white/25 px-2 py-1.5 text-center transition flex flex-col items-center justify-center"
-              >
-                <span className="text-sm font-black uppercase tracking-wide text-white leading-tight">
-                  ↑ UP
-                </span>
-                <span className="text-[9px] text-white/75 leading-tight mt-0.5 truncate max-w-full">
-                  Increase by ₹ {formatMoney(currentIncrement || 10000)}
-                </span>
-              </button>
+                  type="button"
+                  onClick={handleBidUp}
+                  disabled={!canAdjustPrice}
+                  className="bg-black/90 hover:bg-black disabled:opacity-100 border border-white/25 px-2 py-1.5 text-center transition flex flex-col items-center justify-center"
+                >
+                  <span className="text-sm font-black uppercase tracking-wide text-white leading-tight">
+                    ↑ UP
+                  </span>
+                  <span className="text-[9px] text-white/75 leading-tight mt-0.5 truncate max-w-full">
+                    Increase by ₹ {formatMoney(currentIncrement || 10000)}
+                  </span>
+                </button>
 
                 <button
                   type="button"
                   onClick={handleBidDown}
-                disabled={!canAdjustPrice}
-                className="bg-black/90 hover:bg-black disabled:opacity-100 border border-white/25 px-2 py-1.5 text-center transition flex flex-col items-center justify-center"
-              >
-                <span className="text-sm font-black uppercase tracking-wide text-white leading-tight">
-                  ↓ DOWN
-                </span>
-                <span className="text-[9px] text-white/75 leading-tight mt-0.5 truncate max-w-full">
-                  Decrease by ₹ {formatMoney(currentIncrement || 10000)}
-                </span>
-              </button>
+                  disabled={!canAdjustPrice}
+                  className="bg-black/90 hover:bg-black disabled:opacity-100 border border-white/25 px-2 py-1.5 text-center transition flex flex-col items-center justify-center"
+                >
+                  <span className="text-sm font-black uppercase tracking-wide text-white leading-tight">
+                    ↓ DOWN
+                  </span>
+                  <span className="text-[9px] text-white/75 leading-tight mt-0.5 truncate max-w-full">
+                    Decrease by ₹ {formatMoney(currentIncrement || 10000)}
+                  </span>
+                </button>
 
                 <button
                   type="button"
                   onClick={() => handleNoBid()}
-                disabled={status !== "active" || !displayActiveAP || busyAction}
-                className="bg-black/90 hover:bg-black disabled:opacity-100 border border-white/25 px-2 py-1.5 text-center transition flex flex-col items-center justify-center"
-              >
-                <span className="text-sm font-black uppercase tracking-wide text-white leading-tight">
-                  ⊘ NO BID
-                </span>
+                  disabled={status !== "active" || !displayActiveAP || busyAction}
+                  className="bg-black/90 hover:bg-black disabled:opacity-100 border border-white/25 px-2 py-1.5 text-center transition flex flex-col items-center justify-center"
+                >
+                  <span className="text-sm font-black uppercase tracking-wide text-white leading-tight">
+                    ⊘ NO BID
+                  </span>
                 </button>
               </div>
             )}
