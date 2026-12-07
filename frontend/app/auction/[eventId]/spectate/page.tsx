@@ -511,42 +511,59 @@ export default function SpectatePage() {
           onComplete={() => {}}
         />
       ) : store.presentationStage === "squads" ? (
-        <div className="flex-1 overflow-hidden bg-[#07090e] p-5 sm:p-8">
-          <header className="mb-6 flex items-end justify-between border-b border-white/10 pb-4">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#07090e] p-4 sm:p-6">
+          <header className="mb-4 flex shrink-0 items-end justify-between border-b border-white/10 pb-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.35em] text-amber-300">Final Team Line-ups</p>
-              <h1 className="mt-2 text-4xl sm:text-5xl font-black text-white">Squad Overview</h1>
+              <h1 className="mt-1 text-3xl font-black text-white sm:text-4xl">Squad Overview</h1>
               <p className="mt-1 text-sm text-white/45">{eventMeta?.name || "Auction"}</p>
             </div>
             <div className="text-right text-sm text-white/60">{store.teams.length} Teams</div>
           </header>
-          <div className="grid h-[calc(100%-7rem)] grid-cols-1 gap-4 overflow-hidden sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3">
             {store.teams.map((team) => {
-              const roster = store.players
-                .filter((player) => player.status === "sold" && player.current_bid_team_id === team.id && player.player_id !== team.captain_id)
+              const roster = teamRosters[team.id] || store.players
+                .filter((player) => player.status === "sold" && player.current_bid_team_id === team.id)
                 .map((player) => ({ player_id: player.player_id, sold_price: player.current_bid }));
-              return (
-                <article key={team.id} className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.045] p-5">
-                  <div className="mb-3 flex items-center gap-3">
-                    {team.logo ? <img src={team.logo} alt="" className="h-12 w-12 rounded-xl object-contain" /> : <div className="h-12 w-12 rounded-xl bg-white/10" />}
-                    <div className="min-w-0 flex-1">
-                      <h2 className="truncate text-xl font-black text-white">{team.name}</h2>
-                      <p className="text-xs text-amber-200/80">Captain: {team.captain_name || "Not assigned"}</p>
+              const captainId = team.captain_id == null ? null : Number(team.captain_id);
+              const captainPurchase = captainId == null ? undefined : roster.find((player) => player.player_id === captainId);
+              const squadPlayers = roster.filter((player) => player.player_id !== captainId);
+              const renderCard = (playerId: number, soldPrice?: number, captain = false) => {
+                const name = playerNames[playerId] || (captain && team.captain_name) || `Player #${playerId}`;
+                const photo = playerPhotos[playerId] || store.players.find((player) => player.player_id === playerId)?.profile_photo || null;
+                return (
+                  <div key={playerId} className={`relative aspect-[6/7] min-w-0 overflow-hidden rounded-lg border text-center shadow-lg ${captain ? "border-amber-400/70 ring-1 ring-amber-400/20" : "border-white/15"}`}>
+                    {photo ? (
+                      <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-600 to-slate-900"><span className="text-5xl font-black text-slate-300">{name.charAt(0).toUpperCase()}</span></div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/90" />
+                    {captain && <span className="absolute left-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-amber-300/70 bg-black/65 text-sm font-black text-amber-300">★</span>}
+                    <div className="absolute inset-x-0 bottom-0 z-10 px-2 pb-2 pt-8">
+                      <p className="truncate text-xs font-extrabold text-white sm:text-sm">{name}</p>
+                      {soldPrice !== undefined && <div className="mt-1"><span className="block text-[8px] font-bold uppercase tracking-wider text-white/70">Winning Bid</span><strong className="text-sm font-black tabular-nums text-amber-300 sm:text-base">₹{soldPrice.toLocaleString("en-IN")}</strong></div>}
                     </div>
                   </div>
-                  <div className="mb-3 grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-lg bg-black/30 p-2"><p className="text-lg font-bold text-white">{team.player_count}</p><p className="text-[9px] uppercase text-white/40">Squad</p></div>
-                    <div className="rounded-lg bg-black/30 p-2"><p className="text-lg font-bold text-amber-300">₹{team.spent.toLocaleString("en-IN")}</p><p className="text-[9px] uppercase text-white/40">Spent</p></div>
-                    <div className="rounded-lg bg-black/30 p-2"><p className="text-lg font-bold text-emerald-300">₹{team.remaining.toLocaleString("en-IN")}</p><p className="text-[9px] uppercase text-white/40">Purse Left</p></div>
+                );
+              };
+              return (
+                <article key={team.id} className="relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-white/[0.045] p-3">
+                  {team.logo && <img src={team.logo} alt="" aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-0 max-h-[65%] w-[65%] -translate-x-1/2 -translate-y-1/2 object-contain opacity-[0.12]" />}
+                  <div className="relative z-10 mb-2 flex shrink-0 items-center gap-2">
+                    {team.logo && <img src={team.logo} alt="" className="h-9 w-9 shrink-0 object-contain" />}
+                    <div className="min-w-0">
+                      <h2 className="truncate text-base font-black text-white">{team.name}</h2>
+                      <p className="text-[10px] text-amber-200/75">Captain: {team.captain_name || "Not assigned"}</p>
+                    </div>
                   </div>
-                  <div className="min-h-0 flex-1 space-y-2 overflow-hidden">
-                    {roster.map((player) => (
-                      <div key={player.player_id} className="flex items-center justify-between rounded-lg bg-black/25 px-3 py-2">
-                        <span className="truncate text-sm font-semibold text-white/85">{playerNames[player.player_id] || `Player #${player.player_id}`}</span>
-                        <span className="ml-3 shrink-0 text-xs font-bold text-amber-200">₹{player.sold_price.toLocaleString("en-IN")}</span>
-                      </div>
-                    ))}
-                    {roster.length === 0 && <p className="py-4 text-center text-sm text-white/35">No auction purchases</p>}
+                  <div className="relative z-10 grid min-h-0 flex-1 grid-cols-2 content-start justify-items-center gap-2 sm:grid-cols-3">
+                    {captainId != null && renderCard(captainId, captainPurchase?.sold_price, true)}
+                    {squadPlayers.map((player) => renderCard(player.player_id, player.sold_price))}
+                    {captainId == null && squadPlayers.length === 0 && <p className="col-span-full py-8 text-center text-xs text-white/40">No captain or players assigned yet.</p>}
+                  </div>
+                  <div className="relative z-10 mt-2 shrink-0 border-t border-white/10 pt-2 text-right text-[10px] font-semibold tabular-nums text-white/65">
+                    {team.player_count}/{team.max_players} players · Purse ₹{Math.max(0, team.budget - team.spent).toLocaleString("en-IN")}
                   </div>
                 </article>
               );
