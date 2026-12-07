@@ -1241,15 +1241,6 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     teamStripManualPauseUntil.current = Date.now() + 15000;
   };
 
-  // Keep spectator interactions read-only without duplicating event logic in JSX.
-  const preventReadOnlyInteraction = (event: {
-    preventDefault: () => void;
-    stopPropagation: () => void;
-  }) => {
-    if (!readOnly) return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
 
   if (checkingAccess) {
     return (
@@ -1290,7 +1281,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   // transition and the live console is only revealed after it completes.
   if (status !== "active" && !showTeamIntroduction) {
     return (
-      <div aria-readonly={readOnly} onKeyDownCapture={preventReadOnlyInteraction} className={readOnly ? "pointer-events-none relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white" : "relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white"}>
+      <div aria-readonly={readOnly} className={readOnly ? "pointer-events-none relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white" : "relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white"}>
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,rgba(180,112,26,0.22),transparent_55%),linear-gradient(135deg,#080b12_0%,#10151f_55%,#08090d_100%)]" />
         {resolvedBgUrl && (
           <div
