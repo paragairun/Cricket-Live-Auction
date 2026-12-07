@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import api from "@/lib/api";
@@ -59,6 +59,16 @@ export default function SpectatePage() {
   const [lastShownAuctionPlayerId, setLastShownAuctionPlayerId] = useState<number | null>(null);
   const [completedSummary, setCompletedSummary] = useState<CompletedSummary | null>(null);
   const [viewerCount, setViewerCount] = useState<number>(0);
+  const [teamStripPage, setTeamStripPage] = useState(0);
+  const [teamStripProgress, setTeamStripProgress] = useState(0);
+  const teamStripProgressRef = useRef(0);
+  const [saleCelebration, setSaleCelebration] = useState<{
+    playerName: string;
+    teamName: string;
+    teamLogo?: string | null;
+    soldPrice: number;
+  } | null>(null);
+  const saleCelebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const syncState = useCallback(async () => {
     const [stateRes, eventRes, teamRes, viewerStatsRes] = await Promise.all([
@@ -206,7 +216,21 @@ export default function SpectatePage() {
             );
             break;
 
-          case "player_sold":
+          case "player_sold": {
+            const current = useAuctionStore.getState();
+            const soldPlayer = current.players.find((player) => player.id === msg.auction_player_id);
+            const winningTeam = current.teams.find((team) => team.id === msg.sold_to_team_id);
+            if (saleCelebrationTimerRef.current) clearTimeout(saleCelebrationTimerRef.current);
+            setSaleCelebration({
+              playerName: msg.player_name || soldPlayer?.name || playerNames[soldPlayer?.player_id ?? -1] || "Player",
+              teamName: msg.sold_to_team_name || winningTeam?.name || "Winning Team",
+              teamLogo: winningTeam?.logo || null,
+              soldPrice: Number(msg.sold_price || 0),
+            });
+            saleCelebrationTimerRef.current = setTimeout(() => {
+              setSaleCelebration(null);
+              saleCelebrationTimerRef.current = null;
+            }, 3000);
             useAuctionStore.getState().markPlayerSold(
               msg.auction_player_id,
               msg.sold_to_team_id ?? null,
@@ -214,6 +238,7 @@ export default function SpectatePage() {
             );
             syncState();
             break;
+          }
 
           case "player_unsold":
           case "player_pulled":
@@ -298,6 +323,49 @@ export default function SpectatePage() {
     const id = setInterval(tick, 250);
     return () => clearInterval(id);
   }, [store.deadlineEpoch, store.clockOffset]);
+
+  // Match the auctioneer's six-team pages and seven-second rotation.
+  const teamStripPageCount = Math.max(1, Math.ceil(store.teams.length / 6));
+  const stripTeams = store.teams.length <= 6
+    ? store.teams
+    : store.teams.slice(teamStripPage * 6, teamStripPage * 6 + 6);
+
+  useEffect(() => {
+    if (store.teams.length <= 6 || store.status !== "active") {
+      setTeamStripPage(0);
+      teamStripProgressRef.current = 0;
+      setTeamStripProgress(0);
+      return;
+    }
+    const tickMs = 250;
+    const rotationMs = 7000;
+    const id = window.setInterval(() => {
+      const next = teamStripProgressRef.current + (tickMs / rotationMs) * 100;
+      if (next >= 100) {
+        teamStripProgressRef.current = 0;
+        setTeamStripProgress(0);
+        setTeamStripPage((page) => (page + 1) % teamStripPageCount);
+      } else {
+        teamStripProgressRef.current = next;
+        setTeamStripProgress(next);
+      }
+    }, tickMs);
+    return () => window.clearInterval(id);
+  }, [store.teams.length, store.status, teamStripPageCount]);
+
+  useEffect(() => {
+    const leadingId = displayAP?.current_bid_team_id;
+    if (!leadingId || store.teams.length <= 6) return;
+    const index = store.teams.findIndex((team) => team.id === leadingId);
+    if (index < 0) return;
+    setTeamStripPage(Math.floor(index / 6));
+    teamStripProgressRef.current = 0;
+    setTeamStripProgress(0);
+  }, [displayAP?.current_bid_team_id, displayAP?.current_bid, store.teams]);
+
+  useEffect(() => () => {
+    if (saleCelebrationTimerRef.current) clearTimeout(saleCelebrationTimerRef.current);
+  }, []);
 
   const activeAP = store.players.find((p) => p.id === store.activePlayerId);
   const displayAP =
@@ -476,8 +544,8 @@ export default function SpectatePage() {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-5 text-center">
-              <div><p className="text-lg font-black tabular-nums text-amber-300">{soldPlayers.length}/{store.players.length}</p><p className="text-[9px] font-bold uppercase tracking-wider text-white/45">Sold</p></div>
-              <div><p className="text-lg font-black tabular-nums text-sky-300">{pendingCount}</p><p className="text-[9px] font-bold uppercase tracking-wider text-white/45">Remaining</p></div>
+              <div><p className="text-lg font-black tabular-nums text-amber-300">{soldPlayers.length}/{store.players.length}</p><p className="text-[9px] font-bold uppercase tracking-wider text-white/45">Players</p></div>
+              <div><p className="text-lg font-black tabular-nums text-sky-300">{unsoldPlayers.length}</p><p className="text-[9px] font-bold uppercase tracking-wider text-white/45">No Bid</p></div>
               <div><p className="text-lg font-black tabular-nums text-blue-300">{viewerCount}</p><p className="text-[9px] font-bold uppercase tracking-wider text-white/45">Watching</p></div>
             </div>
           </header>
@@ -507,11 +575,13 @@ export default function SpectatePage() {
               </section>
 
               <section className="mx-auto flex min-h-0 w-full max-w-[560px] flex-col justify-center gap-3 lg:col-span-6">
-                <div className="flex items-center justify-between border-b border-white/25 pb-2">
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/65">Bidding clock</p>
-                    <p className={`font-mono text-5xl font-black tabular-nums sm:text-7xl ${timerColor}`}>{String(timer).padStart(2, "0")}</p>
-                  </div>
+                <div className={`flex items-center justify-between border-b border-white/25 pb-2 ${store.noTimer ? "justify-end" : ""}`}>
+                  {!store.noTimer && (
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/65">Bidding clock</p>
+                      <p className={`font-mono text-5xl font-black tabular-nums sm:text-7xl ${timerColor}`}>{String(timer).padStart(2, "0")}</p>
+                    </div>
+                  )}
                   <div className="text-right">
                     <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/65">Current bid</p>
                     <p className="text-4xl font-black tabular-nums text-amber-300 sm:text-6xl">₹{displayAP ? (displayAP.current_bid > 0 ? displayAP.current_bid : displayAP.base_price).toLocaleString("en-IN") : "—"}</p>
@@ -535,27 +605,60 @@ export default function SpectatePage() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {store.teams.map((team) => {
-                    const leading = displayAP?.current_bid_team_id === team.id;
-                    const remaining = team.budget - team.spent;
-                    return (
-                      <div key={team.id} className={`min-w-0 border px-3 py-2.5 ${leading ? "border-amber-300 bg-black/75 ring-1 ring-amber-300/60" : "border-white/20 bg-black/45"}`}>
-                        <div className="flex items-center gap-2">
-                          {team.logo && <img src={team.logo} alt="" className="h-7 w-7 shrink-0 object-contain" />}
-                          <p className="truncate text-xs font-black uppercase text-white">{team.name}</p>
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {stripTeams.map((team) => {
+                      const leading = displayAP?.current_bid_team_id === team.id;
+                      const remaining = team.budget - team.spent;
+                      const maxBid = Math.max(0, remaining - Math.max(0, (store.rules?.team_min_players ?? 0) - team.player_count - (team.captain_id != null ? 1 : 0)) * Math.min(...store.players.filter((player) => player.status !== "sold" && player.status !== "unsold").map((player) => player.base_price), 0));
+                      return (
+                        <div key={team.id} className={`min-w-0 border px-3 py-2.5 ${leading ? "border-amber-300 bg-black/75 ring-1 ring-amber-300/60" : "border-white/20 bg-black/45"}`}>
+                          <div className="flex items-center gap-2">
+                            {team.logo && <img src={team.logo} alt="" className="h-7 w-7 shrink-0 object-contain" />}
+                            <p className="truncate text-xs font-black uppercase text-white">{team.name}</p>
+                          </div>
+                          <div className="mt-2 flex items-center justify-between gap-2 text-[10px] font-semibold text-white/70">
+                            <span>{team.player_count}/{team.max_players} players</span>
+                            <span className="text-amber-200">₹{remaining.toLocaleString("en-IN")}</span>
+                          </div>
+                          <p className="mt-1 text-[9px] font-bold uppercase text-white/45">Max bid ₹{Math.min(maxBid, remaining).toLocaleString("en-IN")}</p>
                         </div>
-                        <div className="mt-2 flex items-center justify-between gap-2 text-[10px] font-semibold text-white/70">
-                          <span>{team.player_count}/{team.max_players} players</span>
-                          <span className="text-amber-200">₹{remaining.toLocaleString("en-IN")}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
+                  {store.teams.length > 6 && (
+                    <div className="h-1 overflow-hidden rounded bg-black/40">
+                      <div className="h-full bg-amber-300" style={{ width: `${teamStripProgress}%` }} />
+                    </div>
+                  )}
                 </div>
               </section>
             </div>
           </main>
+          <section className="grid shrink-0 grid-cols-2 gap-2 border-t border-white/15 bg-[#08090d] px-4 py-2 sm:px-6">
+            <div className="min-h-0 rounded-lg border border-amber-400/25 bg-black/45 p-2">
+              <div className="mb-1 flex items-center justify-between">
+                <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">Players</h2>
+                <span className="text-[10px] font-bold tabular-nums text-white/60">{soldPlayers.length}/{store.players.length}</span>
+              </div>
+              <div className="max-h-20 space-y-1 overflow-y-auto text-[10px] text-white/75">
+                {soldPlayers.length ? soldPlayers.map((player) => (
+                  <div key={player.id} className="flex justify-between gap-2"><span className="truncate">{playerNames[player.player_id] || player.name || `Player #${player.player_id}`}</span><span className="shrink-0 text-amber-200">₹{player.current_bid.toLocaleString("en-IN")}</span></div>
+                )) : <p className="text-white/35">No players sold yet</p>}
+              </div>
+            </div>
+            <div className="min-h-0 rounded-lg border border-sky-400/25 bg-black/45 p-2">
+              <div className="mb-1 flex items-center justify-between">
+                <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-sky-300">No Bid</h2>
+                <span className="text-[10px] font-bold tabular-nums text-white/60">{unsoldPlayers.length}</span>
+              </div>
+              <div className="max-h-20 space-y-1 overflow-y-auto text-[10px] text-white/75">
+                {unsoldPlayers.length ? unsoldPlayers.map((player) => (
+                  <div key={player.id} className="truncate">{playerNames[player.player_id] || player.name || `Player #${player.player_id}`}</div>
+                )) : <p className="text-white/35">No no-bid players</p>}
+              </div>
+            </div>
+          </section>
         </>
       )}
     </div>
