@@ -303,7 +303,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     }).catch(() => {
       presentationStageSyncRef.current = null;
     });
-  }, [eid, hasAccess, desiredPresentationStage, store.presentationStage, selectedSquadTeamId, readOnly]);
+  }, [eid, hasAccess, desiredPresentationStage, store.presentationStage, store.presentationDrawer, selectedSquadTeamId, readOnly]);
 
   useEffect(() => {
     if (!hasAccess || status === "completed") return;
