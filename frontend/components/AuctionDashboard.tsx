@@ -1069,7 +1069,109 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     }
   }, [displayActiveAP?.id, eligibleBidTeams, selectedTeamId]);
 
-  // Keyboard shortcut handling is restored after the parser issue is isolated.
+  // Auctioneer keyboard shortcuts. Ignore typing/editing contexts and
+  // focused controls so native text editing and button activation still work.
+  useEffect(() => {
+    if (readOnly) return;
+
+    const handleAuctionKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
+      ) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "escape") {
+        if (showEditBidModal) {
+          event.preventDefault();
+          setShowEditBidModal(false);
+        } else if (activeDrawerTab !== "none") {
+          event.preventDefault();
+          setActiveDrawerTab("none");
+        }
+        return;
+      }
+
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        if (
+          target.isContentEditable ||
+          target.closest(
+            "input, textarea, select, [contenteditable='true'], [role='textbox'], button, a, [role='button']"
+          )
+        ) return;
+      }
+
+      if (status === "active" && key === "arrowup") {
+        event.preventDefault();
+        if (!busyAction) void handleBidUp();
+      } else if (status === "active" && key === "arrowdown") {
+        event.preventDefault();
+        if (!busyAction) void handleBidDown();
+      } else if (status === "active" && key === "enter") {
+        event.preventDefault();
+        if (!busyAction) void handleSubmit();
+      } else if (status === "active" && key === "n") {
+        event.preventDefault();
+        if (!busyAction) void handleNoBid();
+      } else if (status === "active" && key === "e") {
+        event.preventDefault();
+        if (!busyAction) handleOpenEditBid();
+      } else if (key === "p" && (status === "active" || status === "paused")) {
+        event.preventDefault();
+        if (!busyAction) {
+          if (status === "active") void pauseAuction();
+          else void startAuction();
+        }
+      } else if (status === "active" && key === " " && !displayActiveAP) {
+        const nextPlayer = pendingPlayers[0];
+        if (nextPlayer && !busyAction) {
+          event.preventDefault();
+          void handlePickPlayer(nextPlayer.id);
+        }
+      } else if (
+        status === "active" &&
+        (key === "arrowleft" || key === "arrowright") &&
+        eligibleBidTeams.length > 0
+      ) {
+        event.preventDefault();
+        const currentIndex = eligibleBidTeams.findIndex(
+          (team) => team.id === selectedTeamId
+        );
+        const direction = key === "arrowright" ? 1 : -1;
+        const nextIndex =
+          currentIndex < 0
+            ? 0
+            : (currentIndex + direction + eligibleBidTeams.length) %
+              eligibleBidTeams.length;
+        setSelectedTeamId(eligibleBidTeams[nextIndex].id);
+      }
+    };
+
+    window.addEventListener("keydown", handleAuctionKeyDown);
+    return () => window.removeEventListener("keydown", handleAuctionKeyDown);
+  }, [
+    readOnly,
+    status,
+    busyAction,
+    showEditBidModal,
+    activeDrawerTab,
+    displayActiveAP,
+    pendingPlayers,
+    eligibleBidTeams,
+    selectedTeamId,
+    handleBidUp,
+    handleBidDown,
+    handleSubmit,
+    handleNoBid,
+    handleOpenEditBid,
+    pauseAuction,
+    startAuction,
+    handlePickPlayer,
+  ]);
 
   const leadingTeam = displayActiveAP?.current_bid_team_id
     ? store.teams.find((t) => t.id === displayActiveAP.current_bid_team_id)
@@ -1177,10 +1279,128 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   // Before the auction starts and whenever it is paused, keep the operator on
   // the event's identity screen. The team/captain ceremony remains the START
   // transition and the live console is only revealed after it completes.
-  if (status !== "active" && !showTeamIntroduction) return null;
+  if (status !== "active" && !showTeamIntroduction) {
+    return (
+      <div aria-readonly={readOnly} className={readOnly ? "pointer-events-none relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white" : "relative h-[100dvh] w-full overflow-hidden bg-[#07090e] text-white"}>
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,rgba(180,112,26,0.22),transparent_55%),linear-gradient(135deg,#080b12_0%,#10151f_55%,#08090d_100%)]" />
+        {resolvedBgUrl && (
+          <div
+            className="absolute inset-0 opacity-[0.12] bg-cover bg-center"
+            style={{ backgroundImage: `url("${resolvedBgUrl}")` }}
+          />
+        )}
+        <div className="relative z-10 h-full min-h-0 flex flex-col overflow-hidden">
+          <header className="flex shrink-0 items-center justify-between px-5 sm:px-10 py-3 border-b border-white/10">
+            <button
+              type="button"
+              onClick={() => router.push("/dashboard")}
+              className="text-sm text-white/60 hover:text-white transition"
+            >
+              ‹ Back to Events
+            </button>
+            <div className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.28em] text-amber-300/80">
+              Auction Control
+            </div>
+          </header>
+
+          <main className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-5 sm:px-10 py-3 sm:py-5 flex flex-col justify-evenly overflow-hidden">
+            <div className="text-center">
+              <div className="mx-auto mb-3 w-24 h-24 sm:w-32 sm:h-32 rounded-3xl border border-amber-300/25 bg-black/35 shadow-[0_20px_80px_rgba(0,0,0,0.45)] flex items-center justify-center overflow-hidden">
+                {eventLogo ? (
+                  <img src={eventLogo} alt={eventName + " logo"} className="w-full h-full object-contain" />
+                ) : (
+                  <div className="text-5xl sm:text-6xl font-black tracking-tight text-amber-300/80">
+                    {eventName.trim().slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+              </div>
+
+              <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.32em] text-amber-300/80 mb-2">
+                {status === "paused" ? "Auction paused" : status === "completed" ? "Event completed" : "Welcome to the auction"}
+              </p>
+              <h1 className="mx-auto max-w-5xl text-2xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight leading-[0.98] text-white [text-shadow:0_8px_35px_rgba(0,0,0,0.55)]">
+                {eventName}
+              </h1>
+              {(eventDescription || eventDetails.tagline) && (
+                <p className="mx-auto mt-2 max-w-3xl text-base sm:text-lg lg:text-xl font-semibold text-amber-200 leading-snug [text-shadow:0_3px_18px_rgba(0,0,0,0.55)]">
+                  {eventDetails.tagline || eventDescription}
+                </p>
+              )}
+            </div>
+
+            <div className="mx-auto mt-4 sm:mt-5 w-full max-w-4xl">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div className="rounded-xl border border-white/10 bg-white/[0.045] px-3 py-3 text-center">
+                  <div className="text-2xl sm:text-3xl font-black tabular-nums text-amber-300">{store.teams.length}</div>
+                  <div className="mt-1 text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em] text-white/50">Teams</div>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-5 text-center">
+                  <div className="text-3xl sm:text-4xl font-black tabular-nums text-amber-300">{store.players.length}</div>
+                  <div className="mt-1 text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em] text-white/50">Players · incl. captains</div>
+                </div>
+                <div className="col-span-2 sm:col-span-1 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-5 text-center">
+                  <div className="text-sm sm:text-base font-bold text-white leading-snug">{eventDateLabel}</div>
+                  <div className="mt-1 text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em] text-white/50">Auction date & time</div>
+                </div>
+              </div>
+            </div>
+
+            {(tournamentDateLabel || eventDetails.sport || eventDetails.venue_name || eventDetails.venue_address) && (
+              <section className="mx-auto mt-3 w-full max-w-4xl rounded-xl border border-white/10 bg-white/[0.035] p-3 sm:p-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5 text-center">
+                  {tournamentDateLabel && <div><div className="text-[10px] uppercase tracking-wider text-white/40">Tournament Date</div><div className="mt-1 text-sm font-semibold text-white">{tournamentDateLabel}</div></div>}
+                  {eventDetails.sport && <div><div className="text-[10px] uppercase tracking-wider text-white/40">Sport</div><div className="mt-1 text-sm font-semibold text-white">{eventDetails.sport}</div></div>}
+                  {(eventDetails.venue_name || eventDetails.venue_address) && <div><div className="text-[10px] uppercase tracking-wider text-white/40">Venue</div><div className="mt-1 text-sm font-semibold text-white">{eventDetails.venue_name || eventDetails.venue_address}</div></div>}
+                </div>
+              </section>
+            )}
+            
+            <div className="mt-3 sm:mt-4 flex flex-col-reverse sm:flex-row items-center justify-center gap-4">
+              {status !== "completed" && (
+                <button
+                  hidden={readOnly}
+                  type="button"
+                  onClick={handleResetMock}
+                  disabled={busyAction}
+                  className="w-full sm:w-auto min-w-40 rounded-xl border border-white/20 bg-white/[0.04] px-6 py-3 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/75 hover:border-amber-300/50 hover:text-white disabled:opacity-50 transition"
+                >
+                  ↻ &nbsp; Restart
+                </button>
+              )}
+              {status === "ready" || status === "paused" ? (
+                <button
+                  hidden={readOnly}
+                  type="button"
+                  onClick={startAuction}
+                  disabled={busyAction}
+                  className="w-full sm:w-auto min-w-64 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-8 py-3 text-xs font-black uppercase tracking-[0.2em] text-black shadow-[0_12px_45px_rgba(245,158,11,0.22)] hover:brightness-110 disabled:opacity-60 transition"
+                >
+                  {busyAction ? "Preparing..." : status === "paused" ? "▶  Resume Auction" : "▶  Start Auction"}
+                </button>
+              ) : status === "draft" ? (
+                <div className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-7 py-3 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-amber-200/70">
+                  Complete event setup to enable Start
+                </div>
+              ) : (
+                <div className="rounded-xl border border-white/10 bg-white/[0.04] px-7 py-3 text-[11px] font-bold uppercase tracking-[0.18em] text-white/50">
+                  Auction completed
+                </div>
+              )}
+            </div>
+            {actionError && (
+              <p className="mt-5 text-center text-sm text-red-300">{actionError}</p>
+            )}
+          </main>
+          <footer className="shrink-0 px-5 py-2 text-center text-[9px] uppercase tracking-[0.24em] text-white/25">
+            Powered by AUCTION
+          </footer>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none">
+    <div aria-readonly={readOnly} onKeyDownCapture={(event) => { if (readOnly) { event.preventDefault(); event.stopPropagation(); } }} className={readOnly ? "pointer-events-none h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none" : "h-[100dvh] w-full overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#000000] text-white select-none"}>
       {showTeamIntroduction && (
         <TeamIntroductionCeremony
           teams={store.teams}
@@ -2106,7 +2326,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                         >
                           {team.name}
                         </button>
-                      )}
+                      )
                     ))}
                   </nav>
                   {(() => {
