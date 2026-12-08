@@ -1467,20 +1467,22 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             >
               ‹
             </button>
-            <div className="flex w-full min-w-0 max-w-full flex-row items-center justify-center gap-3 px-8 text-center">
-              {eventLogo && (
-                <div className="flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden bg-black sm:h-12 sm:w-20">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={eventLogo}
-                    alt={eventName + " title sponsor logo"}
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-              )}
-              <h1 className="min-w-0 flex-1 whitespace-normal break-words text-center text-base font-black uppercase leading-tight tracking-tight text-white sm:text-lg">
-                {eventName}
-              </h1>
+            <div className="flex w-full min-w-0 max-w-full flex-col items-center px-8 text-center">
+              <div className="flex w-full min-w-0 items-center justify-center gap-3">
+                {eventLogo && (
+                  <div className="flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden bg-black sm:h-12 sm:w-20">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={eventLogo}
+                      alt={eventName + " title sponsor logo"}
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                )}
+                <h1 className="min-w-0 flex-1 whitespace-normal break-words text-center text-base font-black uppercase leading-tight tracking-tight text-white sm:text-lg">
+                  {eventName}
+                </h1>
+              </div>
               <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[9px] font-bold uppercase leading-none tracking-widest">
                 <span
                   className={
