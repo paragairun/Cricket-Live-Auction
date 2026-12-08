@@ -1457,7 +1457,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
       )}
       {/* ── TOP HEADER BAR ── */}
       <header className="bg-[#000000] border-b border-[#262626] px-4 py-2">
-        <div className="mx-auto w-full max-w-[1920px] grid grid-cols-1 md:grid-cols-3 items-center gap-2">
+        <div className="mx-auto w-full max-w-[1920px] grid grid-cols-1 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
           {/* Left: Back navigation. Event branding is centered in this top section. */}
           <div className="relative flex min-w-0 items-center justify-center">
             <button
@@ -1467,7 +1467,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             >
               ‹
             </button>
-            <div className="flex min-w-0 max-w-full flex-col items-center px-9 text-center">
+            <div className="flex w-full min-w-0 max-w-full flex-col items-center px-8 text-center">
               {eventLogo && (
                 <div className="mb-1 flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden bg-black sm:h-12 sm:w-20">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1478,7 +1478,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                   />
                 </div>
               )}
-              <h1 className="max-w-full whitespace-normal break-words text-base font-black uppercase leading-tight tracking-tight text-white sm:text-lg">
+              <h1 className="w-full max-w-none whitespace-normal break-words text-base font-black uppercase leading-tight tracking-tight text-white sm:text-lg">
                 {eventName}
               </h1>
               <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[9px] font-bold uppercase leading-none tracking-widest">
