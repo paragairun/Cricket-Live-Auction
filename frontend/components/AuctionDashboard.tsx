@@ -1457,33 +1457,31 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
       )}
       {/* ── TOP HEADER BAR ── */}
       <header className="bg-[#000000] border-b border-[#262626] px-4 py-2">
-        <div className="mx-auto w-full max-w-[1920px] grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
-          {/* Left: Back navigation. Event branding is centered in this top section. */}
-          <div className="relative flex min-w-0 items-center justify-center">
+        <div className="mx-auto w-full max-w-[1920px] grid grid-cols-1 md:grid-cols-3 items-center gap-2">
+          {/* Left: Event logo + EVENT NAME + READY / LIVE */}
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => router.push("/dashboard")}
-              className="absolute left-0 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 shrink-0 items-center justify-center text-xs font-bold"
+              className="w-7 h-7 shrink-0 flex items-center justify-center text-xs font-bold"
               title="Back to Dashboard"
             >
               ‹
             </button>
-            <div className="flex w-full min-w-0 max-w-full flex-col items-center px-8 text-center">
-              <div className="flex w-full min-w-0 items-center justify-center gap-3">
-                {eventLogo && (
-                  <div className="flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden bg-black sm:h-12 sm:w-20">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={eventLogo}
-                      alt={eventName + " title sponsor logo"}
-                      className="h-full w-full object-contain"
-                    />
-                  </div>
-                )}
-                <h1 className="min-w-0 flex-1 whitespace-normal break-words text-center text-base font-black uppercase leading-tight tracking-tight text-white sm:text-lg md:whitespace-nowrap md:break-normal">
-                  {eventName}
-                </h1>
-              </div>
-              <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[9px] font-bold uppercase leading-none tracking-widest">
+            <div className="w-12 h-9 shrink-0 flex items-center justify-center overflow-hidden bg-black">
+              {eventLogo && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={eventLogo}
+                  alt={eventName}
+                  className="w-full h-full object-contain"
+                />
+              )}
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white truncate leading-none">
+                {eventName}
+              </h1>
+              <div className="mt-0.5 flex items-center gap-2 text-[9px] font-bold uppercase tracking-widest leading-none">
                 <span
                   className={
                     status === "active" || status === "paused"
