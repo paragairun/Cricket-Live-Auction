@@ -1821,11 +1821,16 @@ export default function OrganizerEventDetailPage() {
               <EventProfileEditor
                 eventId={eid}
                 value={event?.event_details}
+                eventName={event?.name || ""}
                 saving={savingProfile}
-                onSave={async (details) => {
+                onSave={async (details, name) => {
+                  if (!name) {
+                    showToast("err", "Event name cannot be empty.");
+                    return;
+                  }
                   setSavingProfile(true);
                   try {
-                    const { data } = await api.patch(`/organizer/events/${eid}/settings`, { event_details: details });
+                    const { data } = await api.patch(`/organizer/events/${eid}/settings`, { name, event_details: details });
                     setEvent(data);
                     showToast("ok", "Event profile saved successfully.");
                   } catch (err: unknown) {
