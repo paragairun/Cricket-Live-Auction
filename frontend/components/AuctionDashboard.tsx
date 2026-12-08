@@ -1457,7 +1457,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
       )}
       {/* ── TOP HEADER BAR ── */}
       <header className="bg-[#000000] border-b border-[#262626] px-4 py-2">
-        <div className="mx-auto w-full max-w-[1920px] grid grid-cols-1 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
+        <div className="mx-auto w-full max-w-[1920px] grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
           {/* Left: Back navigation. Event branding is centered in this top section. */}
           <div className="relative flex min-w-0 items-center justify-center">
             <button
@@ -1479,7 +1479,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                     />
                   </div>
                 )}
-                <h1 className="min-w-0 flex-1 whitespace-normal break-words text-center text-base font-black uppercase leading-tight tracking-tight text-white sm:text-lg">
+                <h1 className="min-w-0 flex-1 whitespace-normal break-words text-center text-base font-black uppercase leading-tight tracking-tight text-white sm:text-lg md:whitespace-nowrap md:break-normal">
                   {eventName}
                 </h1>
               </div>
