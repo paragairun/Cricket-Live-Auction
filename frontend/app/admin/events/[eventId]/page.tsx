@@ -137,14 +137,12 @@ export default function AdminEventDetailPage() {
               onChange={(e) => setName(e.target.value)}
               maxLength={200}
               placeholder="Enter event name"
-              disabled={isCompleted || nameSaving}
+              disabled={nameSaving}
             />
-            {!isCompleted && (
-              <button className="btn-primary" onClick={saveName} disabled={nameSaving || !name.trim()}>
-                {nameSaving ? "Saving..." : "Save Event Name"}
-              </button>
-            )}
-            {isCompleted && <p className="text-[11px] text-gray-500 mt-2">Completed events cannot be renamed.</p>}
+            <button className="btn-primary" onClick={saveName} disabled={nameSaving || !name.trim()}>
+              {nameSaving ? "Saving..." : "Save Event Name"}
+            </button>
+            {isCompleted && <p className="text-[11px] text-gray-500 mt-2">Other settings remain locked for completed events.</p>}
           </div>
 
           {/* Organizer */}
