@@ -811,8 +811,8 @@ async def set_next_player(
     )
     ap = queued_result.scalars().first()
 
-    # A queued correction has priority over both random progression and a
-    # simultaneous manual player selection. Never let the next lot skip it.
+    # A re-auction correction takes the block immediately. The interrupted
+    # lot is queued behind it and is resumed before normal progression.
     if ap is None and auction_player_id is None:
         if event.auction_mode == AuctionMode.nomination:
             ap = await _next_nominated(db, event_id)
@@ -851,6 +851,9 @@ async def set_next_player(
     if ap.player_id in await _captain_player_ids(db, event_id):
         raise AuctionError("Assigned team captains are excluded from the auction")
 
+    # A queued row is an interrupted live lot. Preserve its bid and RTM
+    # context when it resumes; normal pending/unsold selections start at base.
+    resume_interrupted_lot = ap.status == PlayerAuctionStatus.queued
     selection_ms = (time.perf_counter() - selection_started) * 1000
     base = await _effective_base_price(ap, db)
     claim = await db.execute(
@@ -864,12 +867,12 @@ async def set_next_player(
             AuctionPlayer.version == ap.version,
         )
         .values(
-            base_price=base,
+            base_price=AuctionPlayer.base_price if resume_interrupted_lot else base,
             status=PlayerAuctionStatus.active,
-            current_bid=base,
-            current_bid_team_id=None,
+            current_bid=AuctionPlayer.current_bid if resume_interrupted_lot else base,
+            current_bid_team_id=AuctionPlayer.current_bid_team_id if resume_interrupted_lot else None,
             version=AuctionPlayer.version + 1,
-            extension_count=0,
+            extension_count=AuctionPlayer.extension_count if resume_interrupted_lot else 0,
         )
     )
     if claim.rowcount == 0:
@@ -1504,12 +1507,13 @@ async def reverse_sale_and_reauction(
     # Claim the sold row before changing any money or roster data. A second
     # correction request cannot refund the same sale twice.
     active_result = await db.execute(
-        select(AuctionPlayer.id).where(
+        select(AuctionPlayer).where(
             AuctionPlayer.event_id == event_id,
-            AuctionPlayer.status.in_([PlayerAuctionStatus.active, PlayerAuctionStatus.rtm_pending]),
+            AuctionPlayer.status == PlayerAuctionStatus.active,
         ).limit(1)
     )
-    another_player_active = active_result.scalar_one_or_none() is not None
+    current_player = active_result.scalars().first()
+    another_player_active = current_player is not None
     next_order_result = await db.execute(
         select(AuctionPlayer.auction_order)
         .where(AuctionPlayer.event_id == event_id)
@@ -1517,7 +1521,7 @@ async def reverse_sale_and_reauction(
         .limit(1)
     )
     next_queue_order = (next_order_result.scalar_one_or_none() or 0) + 1
-    target_status = PlayerAuctionStatus.queued if another_player_active else PlayerAuctionStatus.active
+    target_status = PlayerAuctionStatus.active
     claim = await db.execute(
         update(AuctionPlayer)
         .where(
@@ -1526,7 +1530,7 @@ async def reverse_sale_and_reauction(
             AuctionPlayer.status == PlayerAuctionStatus.sold,
             AuctionPlayer.version == ap.version,
         )
-        .values(status=target_status, auction_order=next_queue_order if another_player_active else ap.auction_order)
+        .values(status=target_status)
     )
     if claim.rowcount == 0:
         await db.rollback()
@@ -1555,7 +1559,20 @@ async def reverse_sale_and_reauction(
     ap.version += 1
 
     timing = Timing.for_event(event)
-    if not another_player_active:
+    if another_player_active:
+        # Interrupt the current lot without losing its bid state. The corrected
+        # player takes the block now; the interrupted lot is the sole queued
+        # player and will resume automatically when this re-auction is finalised.
+        current_player.status = PlayerAuctionStatus.queued
+        current_player.auction_order = next_queue_order + 1
+        current_player.version += 1
+        deadline = _now() + timing.base_seconds if not event.no_timer else None
+        event.deadline_at = (
+            datetime.fromtimestamp(deadline, tz=timezone.utc) if deadline is not None else None
+        )
+        event.advance_at = None
+        event.paused_remaining_seconds = None
+    else:
         deadline = _now() + timing.base_seconds if not event.no_timer else None
         event.deadline_at = (
             datetime.fromtimestamp(deadline, tz=timezone.utc) if deadline is not None else None
@@ -1570,7 +1587,7 @@ async def reverse_sale_and_reauction(
         amount=sale_price, previous_amount=sale_price,
         detail=(
             f"Sale reversed; ₹{sale_price} refunded to {team.name}. "
-            + ("Player queued for re-auction after the current lot." if another_player_active else "Player returned directly to the auction block.")
+            + ("Player moved immediately to the auction block; the current lot is queued to resume next." if another_player_active else "Player returned directly to the auction block.")
         ),
     )
     await db.commit()
