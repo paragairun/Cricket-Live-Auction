@@ -1457,7 +1457,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
       )}
       {/* ── TOP HEADER BAR ── */}
       <header className="bg-[#000000] border-b border-[#262626] px-4 py-2">
-        <div className="mx-auto w-full max-w-[1920px] grid grid-cols-1 md:grid-cols-3 items-center gap-2">
+        <div className="mx-auto w-full max-w-[1920px] grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
           {/* Left: Event logo + EVENT NAME + READY / LIVE */}
           <div className="flex items-center gap-3 min-w-0">
             <button
