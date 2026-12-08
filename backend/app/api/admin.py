@@ -190,10 +190,10 @@ async def update_event(
     """
     event = await _get_own_event(event_id, current_user, db)
 
-    if event.status == AuctionStatus.completed:
-        raise HTTPException(status_code=400, detail="Cannot edit a completed tournament")
-
     data = payload.model_dump(exclude_unset=True)
+
+    if event.status == AuctionStatus.completed and set(data) - {"name"}:
+        raise HTTPException(status_code=400, detail="Only the event name can be changed on a completed tournament")
 
     if event.status == AuctionStatus.active:
         locked = {"team_budget", "team_max_players", "team_min_players", "player_base_price"}
