@@ -30,6 +30,8 @@ export default function AdminEventDetailPage() {
   const eid = parseInt(eventId);
   const [event, setEvent] = useState<AuctionEvent | null>(null);
   const [domains, setDomains] = useState("");
+  const [name, setName] = useState("");
+  const [nameSaving, setNameSaving] = useState(false);
   const [scheduledAt, setScheduledAt] = useState("");
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [saving, setSaving] = useState(false);
@@ -39,6 +41,7 @@ export default function AdminEventDetailPage() {
   useEffect(() => {
     api.get(`/admin/events/${eid}`).then(({ data }) => {
       setEvent(data);
+      setName(data.name || "");
       setDomains(data.allowed_domains.join(", "));
       setTimezone(data.timezone || "Asia/Kolkata");
       setScheduledAt(toDateTimeLocalInTimeZone(data.scheduled_at, data.timezone || "Asia/Kolkata"));
@@ -48,6 +51,25 @@ export default function AdminEventDetailPage() {
   const flash = (type: "ok" | "err", text: string) => {
     setMsg({ type, text });
     setTimeout(() => setMsg(null), 3000);
+  };
+
+  const saveName = async () => {
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      flash("err", "Event name cannot be empty.");
+      return;
+    }
+    setNameSaving(true);
+    try {
+      const { data } = await api.patch(`/admin/events/${eid}`, { name: trimmedName });
+      setEvent(data);
+      setName(data.name);
+      flash("ok", "Event name saved.");
+    } catch (err: unknown) {
+      flash("err", err instanceof Error ? err.message : "Failed to save event name.");
+    } finally {
+      setNameSaving(false);
+    }
   };
 
   const saveDomains = async () => {
@@ -104,6 +126,27 @@ export default function AdminEventDetailPage() {
         )}
 
         <div className="space-y-5">
+          {/* Event name */}
+          <div className="card">
+            <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">
+              Event Name
+            </h2>
+            <input
+              className="input mb-3"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={200}
+              placeholder="Enter event name"
+              disabled={isCompleted || nameSaving}
+            />
+            {!isCompleted && (
+              <button className="btn-primary" onClick={saveName} disabled={nameSaving || !name.trim()}>
+                {nameSaving ? "Saving..." : "Save Event Name"}
+              </button>
+            )}
+            {isCompleted && <p className="text-[11px] text-gray-500 mt-2">Completed events cannot be renamed.</p>}
+          </div>
+
           {/* Organizer */}
           <div className="card">
             <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">
