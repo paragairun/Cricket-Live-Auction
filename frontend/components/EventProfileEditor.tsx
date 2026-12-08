@@ -45,14 +45,17 @@ const DEFAULTS: EventProfile = {
 };
 
 export default function EventProfileEditor({
-  value, onSave, saving, eventId,
+  value, eventName, onSave, saving, eventId,
 }: {
   value?: Record<string, unknown> | null;
+  eventName: string;
   eventId: number;
-  onSave: (details: EventProfile) => Promise<void>;
+  onSave: (details: EventProfile, eventName: string) => Promise<void>;
   saving: boolean;
 }) {
   const [form, setForm] = useState<EventProfile>(DEFAULTS);
+  const [name, setName] = useState(eventName);
+  useEffect(() => setName(eventName), [eventName]);
   useEffect(() => {
     const incoming = (value || {}) as Partial<EventProfile>;
     setForm({
@@ -88,6 +91,10 @@ export default function EventProfileEditor({
 
   return (
     <div className="space-y-5">
+      <section className="card space-y-3">
+        <div><h3 className="text-sm font-semibold text-gray-200 uppercase tracking-wider">Event Name</h3><p className="text-xs text-gray-500 mt-1">This is the name displayed across the event and auction dashboards.</p></div>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} placeholder="Enter event name" required />
+      </section>
       <section className="card space-y-4">
         <div><h3 className="text-sm font-semibold text-gray-200 uppercase tracking-wider">Tournament identity</h3><p className="text-xs text-gray-500 mt-1">These details appear on the Event Overview.</p></div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -141,7 +148,7 @@ export default function EventProfileEditor({
           {field("social_links", "Social media links", "Instagram, Facebook, etc.")}
         </div>
       </section>
-      <div className="flex justify-end"><button type="button" className="btn-primary" disabled={saving} onClick={() => void onSave(form)}>{saving ? "Saving..." : "Save Event Profile"}</button></div>
+      <div className="flex justify-end"><button type="button" className="btn-primary" disabled={saving} onClick={() => void onSave(form, name.trim())}>{saving ? "Saving..." : "Save Event Profile"}</button></div>
     </div>
   );
 }
