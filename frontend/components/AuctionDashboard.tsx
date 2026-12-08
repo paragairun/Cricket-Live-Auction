@@ -777,7 +777,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     if (status !== "active" || busyAction) return;
     const queued = Boolean(displayActiveAP);
     const ok = confirm(
-      `Reverse the sale of ${playerName} to ${teamName} for ₹${formatMoney(salePrice)}?\n\nThe amount will be refunded to ${teamName} and the player removed from that squad. ${queued ? "The player will be queued and automatically appear as soon as the current player's auction is finalised." : "The player will immediately return to the auction block at the applicable base price."}`
+      `Reverse the sale of ${playerName} to ${teamName} for ₹${formatMoney(salePrice)}?\n\nThe amount will be refunded to ${teamName} and the player removed from that squad. ${queued ? "The player will appear immediately; the current player's auction will be paused and resume right after this re-auction is finalised." : "The player will immediately return to the auction block at the applicable base price."}`
     );
     if (!ok) return;
     setBusyAction(true);
