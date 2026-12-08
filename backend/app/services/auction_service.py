@@ -1521,6 +1521,13 @@ async def reverse_sale_and_reauction(
         .limit(1)
     )
     next_queue_order = (next_order_result.scalar_one_or_none() or 0) + 1
+    # Vacate the active slot first. The database enforces one active player
+    # per event, so the interrupted lot must be queued before this row activates.
+    if another_player_active:
+        current_player.status = PlayerAuctionStatus.queued
+        current_player.auction_order = next_queue_order + 1
+        current_player.version += 1
+
     target_status = PlayerAuctionStatus.active
     claim = await db.execute(
         update(AuctionPlayer)
@@ -1563,9 +1570,6 @@ async def reverse_sale_and_reauction(
         # Interrupt the current lot without losing its bid state. The corrected
         # player takes the block now; the interrupted lot is the sole queued
         # player and will resume automatically when this re-auction is finalised.
-        current_player.status = PlayerAuctionStatus.queued
-        current_player.auction_order = next_queue_order + 1
-        current_player.version += 1
         deadline = _now() + timing.base_seconds if not event.no_timer else None
         event.deadline_at = (
             datetime.fromtimestamp(deadline, tz=timezone.utc) if deadline is not None else None
