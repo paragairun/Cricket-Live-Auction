@@ -75,7 +75,7 @@ async def test_reverse_sale_refunds_team_and_immediately_reopens_player(
 
 
 @pytest.mark.parametrize("current_outcome", ["sold", "no_bid"])
-async def test_reverse_sale_queues_during_live_lot_and_auto_activates_after_finalisation(
+async def test_reverse_sale_interrupts_live_lot_then_resumes_it(
     make_event, make_team, register_player, current_outcome
 ):
     from datetime import datetime, timedelta, timezone
@@ -83,12 +83,12 @@ async def test_reverse_sale_queues_during_live_lot_and_auto_activates_after_fina
     event, _admin, _organizer, auctioneer = await make_event(status=AuctionStatus.active)
     wrong_team = await make_team(event, name="Wrong Team")
     winning_team = await make_team(event, name="Current Winner")
-    _sold_player, sold_ap = await register_player(event, name="Queued player", base_price=10000)
-    _current_player, current_ap = await register_player(event, name="Current lot", base_price=5000)
+    _sold_player, sold_ap = await register_player(event, name="Re-auction now", base_price=10000)
+    _current_player, current_ap = await register_player(event, name="Interrupted lot", base_price=5000)
 
     async with AsyncSessionLocal() as session:
         event_row = await session.get(type(event), event.id)
-        event_row.auto_advance = False  # Queue progression must work even when normal auto-advance is off.
+        event_row.auto_advance = False
         deadline_before = datetime.now(timezone.utc) + timedelta(seconds=45)
         event_row.deadline_at = deadline_before
         sold_row = await session.get(AuctionPlayer, sold_ap.id)
@@ -108,22 +108,33 @@ async def test_reverse_sale_queues_during_live_lot_and_auto_activates_after_fina
         await session.commit()
 
     async with AsyncSessionLocal() as session:
-        queued_player = await auction_service.reverse_sale_and_reauction(
+        reauction_player = await auction_service.reverse_sale_and_reauction(
             event.id, sold_ap.id, session, actor=auctioneer
         )
-        assert queued_player.status == PlayerAuctionStatus.queued
-        assert queued_player.current_bid == 10000
-        assert queued_player.current_bid_team_id is None
-        assert await session.get(AuctionPlayer, current_ap.id) is not None
+        assert reauction_player.status == PlayerAuctionStatus.active
+        assert reauction_player.current_bid == 10000
+        assert reauction_player.current_bid_team_id is None
+        interrupted = await session.get(AuctionPlayer, current_ap.id)
+        assert interrupted.status == PlayerAuctionStatus.queued
+        assert interrupted.current_bid == 7000
+        assert interrupted.current_bid_team_id == (
+            winning_team.id if current_outcome == "sold" else None
+        )
 
     async with AsyncSessionLocal() as session:
         wrong_team_row = await session.get(Team, wrong_team.id)
         current_event = await session.get(type(event), event.id)
         assert wrong_team_row.spent == 0
-        assert current_event.deadline_at.replace(tzinfo=timezone.utc) == deadline_before
+        if current_event.no_timer:
+            assert current_event.deadline_at is None
+        else:
+            assert current_event.deadline_at is not None
+            assert current_event.deadline_at.replace(tzinfo=timezone.utc) != deadline_before
 
+    # Finalise the immediately re-auctioned player, then force its persisted
+    # advance request due. The interrupted lot must resume even with auto-advance off.
     async with AsyncSessionLocal() as session:
-        await auction_service.hammer_player(event.id, current_ap.id, session, actor=auctioneer)
+        await auction_service.hammer_player(event.id, sold_ap.id, session, actor=auctioneer)
 
     async with AsyncSessionLocal() as session:
         current_event = await session.get(type(event), event.id)
@@ -132,12 +143,14 @@ async def test_reverse_sale_queues_during_live_lot_and_auto_activates_after_fina
         await auction_service.run_due_hammers(session)
 
     async with AsyncSessionLocal() as session:
-        queued_row = await session.get(AuctionPlayer, sold_ap.id)
-        current_row = await session.get(AuctionPlayer, current_ap.id)
+        reauction_row = await session.get(AuctionPlayer, sold_ap.id)
+        resumed_row = await session.get(AuctionPlayer, current_ap.id)
         current_event = await session.get(type(event), event.id)
 
-    assert current_row.status == (
-        PlayerAuctionStatus.sold if current_outcome == "sold" else PlayerAuctionStatus.unsold
+    assert reauction_row.status == PlayerAuctionStatus.unsold
+    assert resumed_row.status == PlayerAuctionStatus.active
+    assert resumed_row.current_bid == 7000
+    assert resumed_row.current_bid_team_id == (
+        winning_team.id if current_outcome == "sold" else None
     )
-    assert queued_row.status == PlayerAuctionStatus.active
     assert current_event.deadline_at is not None or event.no_timer
