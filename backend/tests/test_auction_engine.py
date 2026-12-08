@@ -862,3 +862,51 @@ async def test_captain_uses_a_team_roster_slot(make_event, make_team, register_p
         with pytest.raises(AuctionError, match="Team roster is full"):
             await auction_service.place_bid(event.id, team.id, 1000, session)
 
+
+
+
+async def test_reversing_sale_interrupts_current_lot_then_resumes_it(
+    make_event, make_team, register_player
+):
+    event, *_ = await make_event(status=AuctionStatus.active, no_timer=True)
+    team = await make_team(event, name="Original buyer")
+    _sold_player, sold_ap = await register_player(event, name="Re-auction now", base_price=5000)
+    _current_player, current_ap = await register_player(event, name="Resume me", base_price=7000)
+
+    # Complete the original sale.
+    await _activate(event, sold_ap)
+    async with AsyncSessionLocal() as session:
+        await auction_service.place_bid(event.id, team.id, 6000, session)
+        await auction_service.hammer_player(event.id, sold_ap.id, session)
+
+    # Put the next player on the block and record a live bid to preserve.
+    await _activate(event, current_ap)
+    async with AsyncSessionLocal() as session:
+        await auction_service.place_bid(event.id, team.id, 8000, session)
+
+    async with AsyncSessionLocal() as session:
+        corrected = await auction_service.reverse_sale_and_reauction(
+            event.id, sold_ap.id, session
+        )
+        assert corrected.status == PlayerAuctionStatus.active
+
+    async with AsyncSessionLocal() as session:
+        stored_current = await session.get(AuctionPlayer, current_ap.id)
+        stored_corrected = await session.get(AuctionPlayer, sold_ap.id)
+        team_row = await session.get(Team, team.id)
+        assert stored_corrected.status == PlayerAuctionStatus.active
+        assert stored_current.status == PlayerAuctionStatus.queued
+        assert stored_current.current_bid == 8000
+        assert stored_current.current_bid_team_id == team.id
+        assert team_row.spent == 0
+
+    # Finalise the re-auctioned player; queued interrupted lot must be next.
+    async with AsyncSessionLocal() as session:
+        await auction_service.hammer_player(event.id, sold_ap.id, session)
+    async with AsyncSessionLocal() as session:
+        resumed = await auction_service.set_next_player(event.id, None, session)
+
+    assert resumed.id == current_ap.id
+    assert resumed.status == PlayerAuctionStatus.active
+    assert resumed.current_bid == 8000
+    assert resumed.current_bid_team_id == team.id
