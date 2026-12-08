@@ -125,8 +125,11 @@ async def test_reverse_sale_interrupts_live_lot_then_resumes_it(
         wrong_team_row = await session.get(Team, wrong_team.id)
         current_event = await session.get(type(event), event.id)
         assert wrong_team_row.spent == 0
-        assert current_event.deadline_at is not None
-        assert current_event.deadline_at.replace(tzinfo=timezone.utc) != deadline_before
+        if current_event.no_timer:
+            assert current_event.deadline_at is None
+        else:
+            assert current_event.deadline_at is not None
+            assert current_event.deadline_at.replace(tzinfo=timezone.utc) != deadline_before
 
     # Finalise the immediately re-auctioned player, then force its persisted
     # advance request due. The interrupted lot must resume even with auto-advance off.
