@@ -154,6 +154,15 @@ class AuctioneerInvitePayload(BaseModel):
 class EventSettingsUpdatePayload(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def validate_event_name(cls, value: str | None) -> str | None:
+        if value is not None:
+            value = value.strip()
+            if not value:
+                raise ValueError("Event name cannot be empty")
+        return value
     scheduled_at: datetime | None = None
     team_budget: int | None = Field(default=None, ge=1000)
     team_max_players: int | None = Field(default=None, ge=1, le=50)
