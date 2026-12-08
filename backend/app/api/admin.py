@@ -225,6 +225,10 @@ async def update_event(
             )
 
     for field, value in data.items():
+        if field == "name":
+            value = value.strip()
+            if not value:
+                raise HTTPException(status_code=400, detail="Event name cannot be empty")
         setattr(event, field, value)
 
     await db.commit()
