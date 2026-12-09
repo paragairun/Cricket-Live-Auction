@@ -62,7 +62,22 @@ if ($LASTEXITCODE -ne 0 -or $insideWorkTree -ne "true") { throw "Could not verif
 $currentBranch = (& $git -C $ProjectRoot branch --show-current 2>$null).Trim()
 if ($LASTEXITCODE -ne 0 -or $currentBranch -ne "main") { throw "The installer updates only the main branch. Check out main and rerun; current branch: '$currentBranch'." }
 $originUrl = (& $git -C $ProjectRoot remote get-url origin 2>$null).Trim()
-if ($LASTEXITCODE -ne 0 -or $originUrl -notmatch '^(https://github\.com/paragairun/Cricket-Live-Auction(?:\.git)?|git@github\.com:paragairun/Cricket-Live-Auction(?:\.git)?)Write-Host "Project folder: $ProjectRoot"
+if ($LASTEXITCODE -ne 0 -or -not ($originUrl -eq "https://github.com/paragairun/Cricket-Live-Auction" -or $originUrl -eq "https://github.com/paragairun/Cricket-Live-Auction.git" -or $originUrl -eq "git@github.com:paragairun/Cricket-Live-Auction" -or $originUrl -eq "git@github.com:paragairun/Cricket-Live-Auction.git")) {
+    throw "The origin remote does not point to paragairun/Cricket-Live-Auction. No update was attempted."
+}
+$workingTree = @(& $git -C $ProjectRoot status --porcelain)
+if ($LASTEXITCODE -ne 0) { throw "Could not check the Git working tree." }
+if ($workingTree.Count -gt 0) { throw "Your project folder has uncommitted changes. Commit or safely back them up before running the installer; no files were changed by Git." }
+Write-Host "Fetching and fast-forwarding main from origin. Local changes will never be overwritten."
+$previousGitPrompt = $env:GIT_TERMINAL_PROMPT
+try {
+    $env:GIT_TERMINAL_PROMPT = "0"
+    Invoke-Checked $git @("-C", $ProjectRoot, "pull", "--ff-only", "origin", "main") $ProjectRoot
+} finally {
+    $env:GIT_TERMINAL_PROMPT = $previousGitPrompt
+}
+Write-Host "Project code is up to date with origin/main." -ForegroundColor Green
+
 if (-not (Test-Path (Join-Path $BackendDir "app\main.py"))) { throw "Backend source not found. Run this script from the project root." }
 if (-not (Test-Path (Join-Path $FrontendDir "package.json"))) { throw "Frontend source not found." }
 if (-not (Test-Path $Nssm)) { throw "Bundled NSSM executable not found: $Nssm" }
