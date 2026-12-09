@@ -250,20 +250,20 @@ Set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_WS_URL` to match the backend / revers
 
 ### Option C — Windows service installation
 
-The repository includes \`install-windows.ps1\` and a bundled NSSM executable for installing the backend and frontend as Windows services. The installer is designed to run directly from a GitHub-downloaded ZIP; a Git checkout is not required.
+The repository includes `install-windows.ps1` and a bundled NSSM executable for installing the backend and frontend as Windows services. The installer is designed to run directly from a GitHub-downloaded ZIP; a Git checkout is not required.
 
 1. On GitHub, choose **Code → Download ZIP** and extract the complete ZIP to a permanent folder (do not run the script from inside the ZIP preview).
 2. Open **Windows PowerShell as Administrator**.
 3. Run the following commands, replacing the folder path if necessary:
 
-\`\`\`powershell
+```powershell
 Set-ExecutionPolicy -Scope Process Bypass
 & "C:\path\to\Cricket-Live-Auction-main\install-windows.ps1"
-\`\`\`
+```
 
-The installer bootstraps WinGet if it is missing, then installs/verifies Git for Windows, Python 3.12, Node.js LTS (including npm), and NSSM. It installs and verifies all Python requirements, installs the exact frontend lockfile dependencies, builds the frontend, and configures the backend/frontend Windows services and local-subnet firewall rules. Internet access is required for the first setup. Git is installed for future maintenance, but the ZIP-based installation does not run \`git pull\` and does not require a \`.git\` directory.
+The installer bootstraps WinGet if it is missing, then installs/verifies Git for Windows, Python 3.12, Node.js LTS (including npm), and NSSM. It installs and verifies all Python requirements, installs the exact frontend lockfile dependencies, builds the frontend, and configures the backend/frontend Windows services and local-subnet firewall rules. Internet access is required for the first setup. Git is installed for future maintenance, but the ZIP-based installation does not run `git pull` and does not require a `.git` directory.
 
-Existing \`backend/.env\`, the SQLite database, and uploaded files are preserved. The installer may recreate only the Python virtual environment when it is not using Python 3.12. For an existing installation, \`enable-lan.ps1\` is available to configure local-network access.
+Existing `backend/.env`, the SQLite database, and uploaded files are preserved. The installer may recreate only the Python virtual environment when it is not using Python 3.12. For an existing installation, `enable-lan.ps1` is available to configure local-network access.
 
 ## Configuration
 
