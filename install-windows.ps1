@@ -100,7 +100,15 @@ function Ensure-Node {
     $major = [int]((& $node.Source -p "process.versions.node.split('.')[0]").Trim())
     if ($LASTEXITCODE -ne 0 -or $major -lt 20) { throw "Node.js 20 or newer is required. Found $(& $node.Source --version)." }
     $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
-    if (-not $npm) { throw "npm was not installed with Node.js. Repair the Node.js installation and rerun." }
+    if (-not $npm) {
+        Write-Step "Repairing Node.js because npm is missing"
+        $winget = (Get-Command winget.exe -ErrorAction Stop).Source
+        & $winget install --id OpenJS.NodeJS.LTS --exact --force --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+        if ($LASTEXITCODE -ne 0) { throw "Could not repair Node.js/npm. Exit code: $LASTEXITCODE." }
+        Refresh-Path
+        $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
+    }
+    if (-not $npm) { throw "npm is still unavailable after repairing Node.js." }
     & $npm.Source --version | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "npm failed its version check." }
     return @{ Node = $node.Source; Npm = $npm.Source }
