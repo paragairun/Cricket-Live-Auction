@@ -29,7 +29,12 @@ function Refresh-Path {
     $env:Path = "$machine;$user"
 }
 function Ensure-WinGet {
-    if (Get-Command winget.exe -ErrorAction SilentlyContinue) { return }
+    $existingWinget = Get-Command winget.exe -ErrorAction SilentlyContinue
+    if ($existingWinget) {
+        & $existingWinget.Source --version *> $null
+        if ($LASTEXITCODE -eq 0) { return }
+        Write-Host "WinGet exists but is not healthy; repairing it." -ForegroundColor Yellow
+    }
     Write-Step "Bootstrapping Microsoft's Windows Package Manager"
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     try {
@@ -80,7 +85,15 @@ function Ensure-Node {
     $valid = $false
     if ($node) { $major = [int]((& $node.Source -p "process.versions.node.split('.')[0]").Trim()); $valid = ($LASTEXITCODE -eq 0 -and $major -ge 20) }
     if (-not $valid) {
-        Install-WinGetPackage "OpenJS.NodeJS.LTS" "Node.js LTS (includes npm)"
+        if ($node) {
+            Write-Step "Upgrading the existing Node.js installation to a supported LTS version"
+            $winget = (Get-Command winget.exe -ErrorAction Stop).Source
+            & $winget upgrade --id OpenJS.NodeJS.LTS --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity --include-unknown
+            if ($LASTEXITCODE -ne 0) { throw "Could not upgrade the existing Node.js installation. Exit code: $LASTEXITCODE." }
+            Refresh-Path
+        } else {
+            Install-WinGetPackage "OpenJS.NodeJS.LTS" "Node.js LTS (includes npm)"
+        }
         $node = Get-Command node.exe -ErrorAction SilentlyContinue
     }
     if (-not $node) { throw "Node.js was not found after installation." }
