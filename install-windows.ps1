@@ -137,6 +137,9 @@ function Remove-ExistingService([string]$ServiceName) {
 
 Write-Host "Cricket Auction Platform - Windows ZIP Installer" -ForegroundColor Green
 Write-Host "Project folder: $ProjectRoot"
+if (-not [Environment]::Is64BitOperatingSystem) { throw "This installer requires 64-bit Windows because the application service manager is the 64-bit NSSM build." }
+$windowsBuild = [int](Get-CimInstance Win32_OperatingSystem).BuildNumber
+if ($windowsBuild -lt 17763) { throw "Windows 10 version 1809 (build 17763) or newer is required. Found build $windowsBuild." }
 if (-not (Test-Path (Join-Path $BackendDir "app\main.py"))) { throw "Backend source not found. Extract the complete GitHub ZIP and run this script from its root folder." }
 if (-not (Test-Path (Join-Path $BackendDir "requirements.txt"))) { throw "backend\requirements.txt is missing from this ZIP." }
 if (-not (Test-Path (Join-Path $FrontendDir "package.json"))) { throw "frontend\package.json is missing from this ZIP." }
@@ -192,6 +195,27 @@ if (-not (Test-Path $backendEnv)) {
     Write-Host "Existing backend\.env found; leaving it unchanged." -ForegroundColor Yellow
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $BackendDir "uploads") | Out-Null
+
+Write-Step "Validating backend configuration and database"
+Invoke-Checked $venvPython @("-c", "from app.core.config import settings; assert settings.SECRET_KEY; assert settings.DATABASE_URL; print('Backend settings: OK')") $BackendDir
+$dbCheckScript = @'
+import asyncio
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+from app.core.config import settings
+
+async def main():
+    engine = create_async_engine(settings.DATABASE_URL)
+    try:
+        async with engine.connect() as connection:
+            await connection.execute(text("SELECT 1"))
+    finally:
+        await engine.dispose()
+
+asyncio.run(main())
+print("Database connection: OK")
+'@
+Invoke-Checked $venvPython @("-c", $dbCheckScript) $BackendDir
 
 Write-Step "Installing frontend dependencies and building the app"
 $env:NEXT_PUBLIC_API_URL = "http://127.0.0.1:$BackendPort/api"
