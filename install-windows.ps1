@@ -1,6 +1,6 @@
 #requires -RunAsAdministrator
 [CmdletBinding()]
-param([switch]$SkipDependencyInstall)
+param()
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $ProjectRoot = $PSScriptRoot
@@ -28,17 +28,87 @@ function Refresh-Path {
     $user = [Environment]::GetEnvironmentVariable("Path", "User")
     $env:Path = "$machine;$user"
 }
-function Ensure-Command([string]$Name, [string]$InstallId, [string]$FriendlyName) {
-    if (Get-Command $Name -ErrorAction SilentlyContinue) { return }
-    if (-not $SkipDependencyInstall -and (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
-        Write-Step "Installing $FriendlyName using Windows Package Manager"
-        & winget install --id $InstallId --exact --accept-package-agreements --accept-source-agreements
-        if ($LASTEXITCODE -ne 0) { throw "Could not install $FriendlyName. Install it manually and rerun this script." }
-        Refresh-Path
+function Ensure-WinGet {
+    if (Get-Command winget.exe -ErrorAction SilentlyContinue) { return }
+    Write-Step "Bootstrapping Microsoft's Windows Package Manager"
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    try {
+        if (-not (Get-PackageProvider -Name NuGet -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope AllUsers | Out-Null
+        }
+        Install-Module -Name Microsoft.WinGet.Client -Repository PSGallery -Scope AllUsers -Force -AllowClobber -ErrorAction Stop
+        Import-Module Microsoft.WinGet.Client -Force -ErrorAction Stop
+        Repair-WinGetPackageManager -AllUsers -Force -Latest -ErrorAction Stop | Out-Null
+    } catch {
+        throw "Could not bootstrap WinGet automatically. Windows App Installer is required. Details: $($_.Exception.Message)"
     }
-    if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
-        throw "$FriendlyName is required but was not found. Install it, reopen PowerShell, and rerun this script."
+    Refresh-Path
+    if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
+        throw "WinGet bootstrap completed but winget.exe is still unavailable. Restart Windows and rerun this installer."
     }
+}
+function Install-WinGetPackage([string]$PackageId, [string]$FriendlyName) {
+    Write-Step "Installing $FriendlyName"
+    $winget = (Get-Command winget.exe -ErrorAction Stop).Source
+    & $winget install --id $PackageId --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+    if ($LASTEXITCODE -ne 0) { throw "WinGet failed to install $FriendlyName (exit code $LASTEXITCODE)." }
+    Refresh-Path
+}
+function Ensure-Git {
+    if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) { Install-WinGetPackage "Git.Git" "Git for Windows" }
+    $git = Get-Command git.exe -ErrorAction SilentlyContinue
+    if (-not $git) { throw "Git installation could not be verified after installation." }
+    $version = (& $git.Source --version 2>&1).ToString()
+    if ($LASTEXITCODE -ne 0 -or $version -notmatch '^git version ') { throw "Git is installed but failed its version check." }
+    Write-Host "Git: $version" -ForegroundColor Green
+}
+function Ensure-Python {
+    $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
+    $valid = $false
+    if ($launcher) { & $launcher.Source -3.12 --version *> $null; $valid = ($LASTEXITCODE -eq 0) }
+    if (-not $valid) {
+        Install-WinGetPackage "Python.Python.3.12" "Python 3.12"
+        $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
+    }
+    if (-not $launcher) { throw "Python Launcher (py.exe) was not found after installing Python 3.12." }
+    & $launcher.Source -3.12 -c "import sys; print(sys.version)"
+    if ($LASTEXITCODE -ne 0) { throw "Python 3.12 installation failed verification." }
+    return $launcher.Source
+}
+function Ensure-Node {
+    $node = Get-Command node.exe -ErrorAction SilentlyContinue
+    $valid = $false
+    if ($node) { $major = [int]((& $node.Source -p "process.versions.node.split('.')[0]").Trim()); $valid = ($LASTEXITCODE -eq 0 -and $major -ge 20) }
+    if (-not $valid) {
+        Install-WinGetPackage "OpenJS.NodeJS.LTS" "Node.js LTS (includes npm)"
+        $node = Get-Command node.exe -ErrorAction SilentlyContinue
+    }
+    if (-not $node) { throw "Node.js was not found after installation." }
+    $major = [int]((& $node.Source -p "process.versions.node.split('.')[0]").Trim())
+    if ($LASTEXITCODE -ne 0 -or $major -lt 20) { throw "Node.js 20 or newer is required. Found $(& $node.Source --version)." }
+    $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
+    if (-not $npm) { throw "npm was not installed with Node.js. Repair the Node.js installation and rerun." }
+    & $npm.Source --version | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "npm failed its version check." }
+    return @{ Node = $node.Source; Npm = $npm.Source }
+}
+function Ensure-Nssm {
+    if (-not (Test-Path $Nssm)) {
+        Write-Step "Downloading the missing NSSM service manager"
+        $downloadDir = Join-Path $env:TEMP "cricket-auction-nssm"
+        $archive = Join-Path $downloadDir "nssm-2.24.zip"
+        New-Item -ItemType Directory -Force -Path $downloadDir | Out-Null
+        Invoke-WebRequest -Uri "https://nssm.cc/release/nssm-2.24.zip" -OutFile $archive -UseBasicParsing
+        Expand-Archive -LiteralPath $archive -DestinationPath $downloadDir -Force
+        $downloadedNssm = Join-Path $downloadDir "nssm-2.24\win64\nssm.exe"
+        if (-not (Test-Path $downloadedNssm)) { throw "The NSSM download did not contain the expected 64-bit executable." }
+        New-Item -ItemType Directory -Force -Path (Split-Path $Nssm -Parent) | Out-Null
+        Copy-Item -LiteralPath $downloadedNssm -Destination $Nssm -Force
+    }
+    if (-not (Test-Path $Nssm) -or (Get-Item $Nssm).Length -lt 100000) { throw "NSSM is missing or appears incomplete: $Nssm" }
+    & $Nssm version *> $null
+    if ($LASTEXITCODE -ne 0) { throw "The bundled/downloaded NSSM executable failed its version check." }
+    Write-Host "NSSM: verified ($Nssm)" -ForegroundColor Green
 }
 function Remove-ExistingService([string]$ServiceName) {
     $existing = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
@@ -52,56 +122,44 @@ function Remove-ExistingService([string]$ServiceName) {
     if ($LASTEXITCODE -ne 0) { throw "Could not remove '$ServiceName'. Stop it from Services and rerun the installer." }
 }
 
-Write-Step "Updating the project from GitHub"
-$gitCommand = Get-Command git.exe -ErrorAction SilentlyContinue
-if ($null -eq $gitCommand) { throw "Git for Windows is required to update the project. Install Git, reopen PowerShell, and rerun this installer." }
-$git = $gitCommand.Source
-if (-not (Test-Path (Join-Path $ProjectRoot ".git"))) { throw "This folder is not a Git checkout. Clone the project from GitHub, then run the installer from the repository root." }
-$insideWorkTree = (& $git -C $ProjectRoot rev-parse --is-inside-work-tree 2>$null).Trim()
-if ($LASTEXITCODE -ne 0 -or $insideWorkTree -ne "true") { throw "Could not verify the Git working tree at $ProjectRoot." }
-$currentBranch = (& $git -C $ProjectRoot branch --show-current 2>$null).Trim()
-if ($LASTEXITCODE -ne 0 -or $currentBranch -ne "main") { throw "The installer updates only the main branch. Check out main and rerun; current branch: '$currentBranch'." }
-$originUrl = (& $git -C $ProjectRoot remote get-url origin 2>$null).Trim()
-if ($LASTEXITCODE -ne 0 -or -not ($originUrl -eq "https://github.com/paragairun/Cricket-Live-Auction" -or $originUrl -eq "https://github.com/paragairun/Cricket-Live-Auction.git" -or $originUrl -eq "git@github.com:paragairun/Cricket-Live-Auction" -or $originUrl -eq "git@github.com:paragairun/Cricket-Live-Auction.git")) {
-    throw "The origin remote does not point to paragairun/Cricket-Live-Auction. No update was attempted."
-}
-$workingTree = @(& $git -C $ProjectRoot status --porcelain)
-if ($LASTEXITCODE -ne 0) { throw "Could not check the Git working tree." }
-if ($workingTree.Count -gt 0) { throw "Your project folder has uncommitted changes. Commit or safely back them up before running the installer; no files were changed by Git." }
-Write-Host "Fetching and fast-forwarding main from origin. Local changes will never be overwritten."
-$previousGitPrompt = $env:GIT_TERMINAL_PROMPT
-try {
-    $env:GIT_TERMINAL_PROMPT = "0"
-    Invoke-Checked $git @("-C", $ProjectRoot, "pull", "--ff-only", "origin", "main") $ProjectRoot
-} finally {
-    $env:GIT_TERMINAL_PROMPT = $previousGitPrompt
-}
-Write-Host "Project code is up to date with origin/main." -ForegroundColor Green
-
-Write-Host "Cricket Auction Platform - Windows Installer" -ForegroundColor Green
+Write-Host "Cricket Auction Platform - Windows ZIP Installer" -ForegroundColor Green
 Write-Host "Project folder: $ProjectRoot"
-if (-not (Test-Path (Join-Path $BackendDir "app\main.py"))) { throw "Backend source not found. Run this script from the project root." }
-if (-not (Test-Path (Join-Path $FrontendDir "package.json"))) { throw "Frontend source not found." }
-if (-not (Test-Path $Nssm)) { throw "Bundled NSSM executable not found: $Nssm" }
+if (-not (Test-Path (Join-Path $BackendDir "app\main.py"))) { throw "Backend source not found. Extract the complete GitHub ZIP and run this script from its root folder." }
+if (-not (Test-Path (Join-Path $BackendDir "requirements.txt"))) { throw "backend\requirements.txt is missing from this ZIP." }
+if (-not (Test-Path (Join-Path $FrontendDir "package.json"))) { throw "frontend\package.json is missing from this ZIP." }
+if (-not (Test-Path (Join-Path $FrontendDir "package-lock.json"))) { throw "frontend\package-lock.json is missing; a reproducible npm ci install cannot run." }
 
-Write-Step "Checking Windows prerequisites"
-Ensure-Command "python.exe" "Python.Python.3.12" "Python 3.12"
-Ensure-Command "node.exe" "OpenJS.NodeJS.LTS" "Node.js LTS"
-Ensure-Command "npm.cmd" "OpenJS.NodeJS.LTS" "npm"
-$python = (Get-Command python.exe).Source
-$node = (Get-Command node.exe).Source
-Write-Host "Python: $(& $python --version)"
-Write-Host "Node: $(& $node --version)"
-$pythonMajorMinor = (& $python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')").Trim()
-if ([version]$pythonMajorMinor -lt [version]"3.10") { throw "Python 3.10 or newer is required. Found $pythonMajorMinor." }
-$nodeMajor = [int]((& $node -p "process.versions.node.split('.')[0]").Trim())
-if ($nodeMajor -lt 18) { throw "Node.js 18 or newer is required." }
+Write-Step "Preparing the Windows package installer"
+Ensure-WinGet
+
+Write-Step "Installing and verifying system prerequisites"
+Ensure-Git
+$python = Ensure-Python
+$nodeTools = Ensure-Node
+$node = $nodeTools.Node
+$npm = $nodeTools.Npm
+Ensure-Nssm
+Write-Host "Python launcher: $python (Python 3.12)"
+Write-Host "Node.js: $(& $node --version)"
+Write-Host "npm: $(& $npm --version)"
+Write-Host "Git is installed for future repository maintenance. This ZIP installation uses the files in the extracted ZIP; it does not require a .git folder or run git pull." -ForegroundColor Green
 
 Write-Step "Preparing the backend environment"
-$venvPython = Join-Path $BackendDir "venv\Scripts\python.exe"
-if (-not (Test-Path $venvPython)) { Invoke-Checked $python @("-m", "venv", (Join-Path $BackendDir "venv")) $BackendDir }
+$venvDir = Join-Path $BackendDir "venv"
+$venvPython = Join-Path $venvDir "Scripts\python.exe"
+$venvVersion = $null
+if (Test-Path $venvPython) {
+    $venvVersion = (& $venvPython -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')").Trim()
+    if ($LASTEXITCODE -ne 0 -or $venvVersion -ne "3.12") {
+        Write-Host "Recreating only the backend virtual environment to use the verified Python 3.12 runtime." -ForegroundColor Yellow
+        Remove-Item -LiteralPath $venvDir -Recurse -Force
+    }
+}
+if (-not (Test-Path $venvPython)) { Invoke-Checked $python @("-3.12", "-m", "venv", $venvDir) $BackendDir }
 Invoke-Checked $venvPython @("-m", "pip", "install", "--upgrade", "pip") $BackendDir
 Invoke-Checked $venvPython @("-m", "pip", "install", "-r", "requirements.txt") $BackendDir
+Invoke-Checked $venvPython @("-m", "pip", "check") $BackendDir
+Invoke-Checked $venvPython @("-c", "import fastapi, uvicorn, sqlalchemy, aiosqlite, alembic, PIL, boto3, openpyxl, reportlab") $BackendDir
 $backendEnv = Join-Path $BackendDir ".env"
 if (-not (Test-Path $backendEnv)) {
     $randomBytes = New-Object byte[] 32
@@ -182,7 +240,7 @@ for ($i = 0; $i -lt 20; $i++) {
     Start-Sleep -Seconds 2
 }
 if (-not $backendHealthy) {
-    Write-Warning "Backend health did not report OK. Review backend\backend-error.log and backend\backend.log."
+    throw "Backend health check failed. Review backend\backend-error.log and backend\backend.log; installation is not complete."
 } else {
     Write-Host "Backend health: OK (database: $($health.database); timer: $($health.auction_timer))" -ForegroundColor Green
 }
@@ -190,7 +248,7 @@ try {
     $null = Invoke-WebRequest "http://127.0.0.1:$FrontendPort" -UseBasicParsing -TimeoutSec 10
     Write-Host "Frontend HTTP check: responded" -ForegroundColor Green
 } catch {
-    Write-Warning "Frontend did not respond yet. Review frontend\frontend-error.log and frontend\frontend.log."
+    throw "Frontend health check failed. Review frontend\frontend-error.log and frontend\frontend.log; installation is not complete."
 }
 Write-Host ""
 Write-Host "Installation steps completed." -ForegroundColor Green
@@ -199,5 +257,5 @@ Write-Host "For a second laptop, use http://<HOST-LAN-IP>:$FrontendPort (same Wi
 Write-Host "LAN firewall access is restricted to the local subnet."
 Write-Host "Backend API health: http://localhost:$BackendPort/api/health"
 Write-Host "Services: $BackendService, $FrontendService"
-Write-Host "NSSM is bundled with this project; no separate NSSM download is required."
+Write-Host "Git, Python 3.12, Node.js LTS, npm, WinGet and NSSM have all been installed/verified."
 Write-Host "Back up backend\auction.db and backend\uploads."
