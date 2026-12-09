@@ -52,6 +52,32 @@ function Remove-ExistingService([string]$ServiceName) {
     if ($LASTEXITCODE -ne 0) { throw "Could not remove '$ServiceName'. Stop it from Services and rerun the installer." }
 }
 
+Write-Step "Updating the project from GitHub"
+$gitCommand = Get-Command git.exe -ErrorAction SilentlyContinue
+if ($null -eq $gitCommand) { throw "Git for Windows is required to update the project. Install Git, reopen PowerShell, and rerun this installer." }
+$git = $gitCommand.Source
+if (-not (Test-Path (Join-Path $ProjectRoot ".git"))) { throw "This folder is not a Git checkout. Clone the project from GitHub, then run the installer from the repository root." }
+$insideWorkTree = (& $git -C $ProjectRoot rev-parse --is-inside-work-tree 2>$null).Trim()
+if ($LASTEXITCODE -ne 0 -or $insideWorkTree -ne "true") { throw "Could not verify the Git working tree at $ProjectRoot." }
+$currentBranch = (& $git -C $ProjectRoot branch --show-current 2>$null).Trim()
+if ($LASTEXITCODE -ne 0 -or $currentBranch -ne "main") { throw "The installer updates only the main branch. Check out main and rerun; current branch: '$currentBranch'." }
+$originUrl = (& $git -C $ProjectRoot remote get-url origin 2>$null).Trim()
+if ($LASTEXITCODE -ne 0 -or -not ($originUrl -eq "https://github.com/paragairun/Cricket-Live-Auction" -or $originUrl -eq "https://github.com/paragairun/Cricket-Live-Auction.git" -or $originUrl -eq "git@github.com:paragairun/Cricket-Live-Auction" -or $originUrl -eq "git@github.com:paragairun/Cricket-Live-Auction.git")) {
+    throw "The origin remote does not point to paragairun/Cricket-Live-Auction. No update was attempted."
+}
+$workingTree = @(& $git -C $ProjectRoot status --porcelain)
+if ($LASTEXITCODE -ne 0) { throw "Could not check the Git working tree." }
+if ($workingTree.Count -gt 0) { throw "Your project folder has uncommitted changes. Commit or safely back them up before running the installer; no files were changed by Git." }
+Write-Host "Fetching and fast-forwarding main from origin. Local changes will never be overwritten."
+$previousGitPrompt = $env:GIT_TERMINAL_PROMPT
+try {
+    $env:GIT_TERMINAL_PROMPT = "0"
+    Invoke-Checked $git @("-C", $ProjectRoot, "pull", "--ff-only", "origin", "main") $ProjectRoot
+} finally {
+    $env:GIT_TERMINAL_PROMPT = $previousGitPrompt
+}
+Write-Host "Project code is up to date with origin/main." -ForegroundColor Green
+
 Write-Host "Cricket Auction Platform - Windows Installer" -ForegroundColor Green
 Write-Host "Project folder: $ProjectRoot"
 if (-not (Test-Path (Join-Path $BackendDir "app\main.py"))) { throw "Backend source not found. Run this script from the project root." }
