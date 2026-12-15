@@ -94,8 +94,8 @@ Screenshots are stored in `readme_asset/`. The images below are the currently tr
 | Landing page | ![Landing page](readme_asset/landing-page.png) |
 | Sign in | ![Sign in](readme_asset/login_form.png) |
 | Multi-role selection | ![Multi-role selection](readme_asset/multi-role.png) |
-| Event dashboard | ![Event dashboard](readme_asset/event-section.png) |
-| Completed event | ![Completed event](readme_asset/event_completed_view.png) |
+| Auctioneer dashboard | ![Event dashboard](readme_asset/event-section.png) |
+| Spectator dashboard | ![Completed event](readme_asset/event_completed_view.png) |
 
 ### Full page screenshot capture checklist
 
