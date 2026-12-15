@@ -91,10 +91,9 @@ Screenshots are stored in `readme_asset/`. The images below are the currently tr
 
 | Page | Screenshot |
 |---|---|
-| Landing page | ![Landing page](readme_asset/landing-page.png) |
-| Sign in | ![Sign in](readme_asset/login_form.png) |
-| Multi-role selection | ![Multi-role selection](readme_asset/multi-role.png) |
-| Auctioneer dashboard | ![Event dashboard](readme_asset/event-section.png) |
+| Landing page | ![Landing page](readme_asset/Landing_Page.png) |
+| Multi-role selection | ![Multi-role selection](readme_asset/Multi_Role.png) |
+| Auctioneer dashboard | ![Event dashboard](readme_asset/event_section.png) |
 | Spectator dashboard | ![Completed event](readme_asset/event_completed_view.png) |
 | Squad Overview | ![Squad overview](readme_asset/Squad_Overview.png) |
 
