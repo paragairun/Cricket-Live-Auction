@@ -96,6 +96,8 @@ Screenshots are stored in `readme_asset/`. The images below are the currently tr
 | Multi-role selection | ![Multi-role selection](readme_asset/multi-role.png) |
 | Auctioneer dashboard | ![Event dashboard](readme_asset/event-section.png) |
 | Spectator dashboard | ![Completed event](readme_asset/event_completed_view.png) |
+| Squad Overview | ![Squad overview](readme_asset/Squad_Overview.png) |
+
 
 ### Full page screenshot capture checklist
 
