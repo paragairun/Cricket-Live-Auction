@@ -308,6 +308,10 @@ export default function LoginPage() {
           <Link href="/auth/signup" className="text-amber-400 hover:underline">
             Register
           </Link>
+          {" · "}
+          <Link href="/godmode" className="text-amber-400 hover:underline">
+            Register as Admin
+          </Link>
         </p>
       </div>
     </div>
