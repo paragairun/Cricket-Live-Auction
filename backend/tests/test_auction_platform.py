@@ -609,3 +609,21 @@ async def test_admin_rejects_invalid_default_timezone(client, make_event, auth_h
         headers=auth_headers(admin),
     )
     assert response.status_code == 422
+
+async def test_new_event_assigns_admin_as_organizer_and_auctioneer(
+    client, make_user, auth_headers
+):
+    admin = await make_user(
+        email="event-admin@example.com", name="Event Admin", roles=[ROLE_ADMIN]
+    )
+    response = await client.post(
+        "/api/admin/events",
+        json={"name": "Admin-operated event"},
+        headers=auth_headers(admin),
+    )
+    assert response.status_code == 201, response.text
+    event = response.json()
+    assert event["admin_id"] == admin.id
+    assert event["organizer_id"] == admin.id
+    assert event["auctioneer_id"] == admin.id
+

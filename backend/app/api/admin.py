@@ -141,6 +141,8 @@ async def create_event(
         name=payload.name.strip(),
         description=payload.description,
         admin_id=current_user.id,
+        organizer_id=current_user.id,
+        auctioneer_id=current_user.id,
         allowed_domains=payload.allowed_domains,
         scheduled_at=payload.scheduled_at,
         timezone=await _default_timezone(db),
