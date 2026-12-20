@@ -1,13 +1,13 @@
 """Store encrypted YouTube channel credentials per event.
 
 Revision ID: youtube_live_connection
-Revises: event_profile_fields
+Revises: admin_default_event_operators, spectator_presentation_drawer
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "youtube_live_connection"
-down_revision = "event_profile_fields"
+down_revision = ("admin_default_event_operators", "spectator_presentation_drawer")
 branch_labels = None
 depends_on = None
 
