@@ -131,7 +131,7 @@ async def _stream_event(event_id: int) -> None:
                 if process.stdin is None or process.returncode is not None:
                     raise RuntimeError("The video encoder is no longer accepting frames")
                 process.stdin.write(jpeg)
-                await process.stdin.drain()
+                await asyncio.wait_for(process.stdin.drain(), timeout=5)
                 frame += 1
                 if frame == FPS * 5 and process.returncode is None:
                     await _set_status(event_id, "live")
