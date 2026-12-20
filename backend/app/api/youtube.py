@@ -232,6 +232,8 @@ async def create_broadcast(event_id: int, payload: BroadcastCreate, ctx: EventCo
     connection = result.scalar_one_or_none()
     if not connection:
         raise HTTPException(status_code=409, detail="Connect a YouTube channel before creating a live broadcast.")
+    if connection.worker_status == "stopping":
+        raise HTTPException(status_code=409, detail="The previous broadcast is still stopping. Wait until its status changes to stopped before starting another.")
     if connection.broadcast_id and connection.worker_desired_state == "running":
         return _public_connection(connection)
 
