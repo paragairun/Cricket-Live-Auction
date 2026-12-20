@@ -122,6 +122,8 @@ def event_roles_for_request(event_id: int, event: AuctionEvent, user: User, toke
     claims = decode_token_claims(token) or {}
     capture_event_id = claims.get("capture_event_id")
     if capture_event_id is not None:
+        if claims.get("scope") != "youtube_capture":
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid broadcast capture token scope")
         if str(capture_event_id) != str(event_id):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -185,7 +187,9 @@ async def authorize_event_socket(
     if not claims or not user_id:
         return None
     capture_event_id = claims.get("capture_event_id")
-    if capture_event_id is not None and str(capture_event_id) != str(event_id):
+    if capture_event_id is not None and (
+        claims.get("scope") != "youtube_capture" or str(capture_event_id) != str(event_id)
+    ):
         return None
 
     result = await db.execute(
