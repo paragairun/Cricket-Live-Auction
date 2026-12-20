@@ -1,5 +1,6 @@
 """YouTube Live account connection and broadcast management."""
 import logging
+import secrets
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
@@ -14,10 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.security import hash_password
 from app.core.deps import EVENT_ADMIN, EVENT_ORGANIZER, EventContext, event_roles_for, require_event_access
 from app.models.auction import AuctionEvent
 from app.models.youtube import YouTubeLiveConnection
-from app.models.user import User
+from app.models.user import ROLE_VIEWER, User
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/youtube", tags=["youtube-live"])
@@ -49,6 +51,8 @@ def _public_connection(connection: YouTubeLiveConnection | None) -> dict:
         "channel_title": connection.channel_title,
         "video_id": connection.video_id,
         "watch_url": connection.watch_url,
+        "broadcast_status": connection.worker_status or "idle",
+        "broadcast_error": connection.worker_error,
     }
 
 
@@ -99,11 +103,11 @@ async def public_live_status(event_id: int, db: AsyncSession = Depends(get_db)):
     event = await db.get(AuctionEvent, event_id)
     if not event or event.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Event not found")
-    result = await db.execute(select(YouTubeLiveConnection.video_id, YouTubeLiveConnection.watch_url).where(YouTubeLiveConnection.event_id == event_id))
+    result = await db.execute(select(YouTubeLiveConnection.video_id, YouTubeLiveConnection.watch_url, YouTubeLiveConnection.worker_status).where(YouTubeLiveConnection.event_id == event_id))
     row = result.one_or_none()
     if not row or not row.video_id:
         return {"live": False, "video_id": None, "watch_url": None}
-    return {"live": True, "video_id": row.video_id, "watch_url": row.watch_url}
+    return {"live": row.worker_status == "live", "video_id": row.video_id, "watch_url": row.watch_url}
 
 
 @router.get("/events/{event_id}/connect")
@@ -195,12 +199,44 @@ class BroadcastCreate(BaseModel):
     privacy_status: str = Field(default="unlisted", pattern="^(public|unlisted)$")
 
 
+async def _ensure_capture_user(db: AsyncSession, connection: YouTubeLiveConnection, event_id: int) -> None:
+    """Create a least-privilege account used only by this event's capture browser."""
+    if connection.capture_user_id:
+        existing = await db.get(User, connection.capture_user_id)
+        if existing and existing.is_active and existing.deleted_at is None:
+            return
+    email = f"youtube-capture-{event_id}@internal.invalid"
+    result = await db.execute(select(User).where(User.email == email))
+    user = result.scalar_one_or_none()
+    if user is None:
+        user = User(
+            name="YouTube Broadcast Capture",
+            email=email,
+            hashed_password=hash_password(secrets.token_urlsafe(48)),
+            roles=[ROLE_VIEWER],
+            is_active=True,
+            onboarded=True,
+        )
+        db.add(user)
+        await db.flush()
+    else:
+        user.is_active = True
+        user.deleted_at = None
+        user.roles = [ROLE_VIEWER]
+    connection.capture_user_id = user.id
+
+
 @router.post("/events/{event_id}/broadcast")
 async def create_broadcast(event_id: int, payload: BroadcastCreate, ctx: EventContext = ManageCtx, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(YouTubeLiveConnection).where(YouTubeLiveConnection.event_id == event_id))
+    result = await db.execute(select(YouTubeLiveConnection).where(YouTubeLiveConnection.event_id == event_id).with_for_update())
     connection = result.scalar_one_or_none()
     if not connection:
         raise HTTPException(status_code=409, detail="Connect a YouTube channel before creating a live broadcast.")
+    if connection.worker_status == "stopping":
+        raise HTTPException(status_code=409, detail="The previous broadcast is still stopping. Wait until its status changes to stopped before starting another.")
+    if connection.broadcast_id and connection.worker_desired_state == "running":
+        return _public_connection(connection)
+
     token = await _access_token(connection)
     broadcast = await _youtube_request("POST", "liveBroadcasts", token, params={"part": "snippet,status,contentDetails"}, json_body={
         "snippet": {"title": payload.title, "description": payload.description, "scheduledStartTime": (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()},
@@ -213,19 +249,35 @@ async def create_broadcast(event_id: int, payload: BroadcastCreate, ctx: EventCo
         "contentDetails": {"isReusable": False},
     })
     await _youtube_request("POST", "liveBroadcasts/bind", token, params={"id": broadcast["id"], "streamId": stream["id"], "part": "id,contentDetails,status"})
+    ingestion = stream.get("cdn", {}).get("ingestionInfo", {})
+    ingestion_address = ingestion.get("rtmpsIngestionAddress") or ingestion.get("ingestionAddress")
+    stream_key = ingestion.get("streamName")
+    if not ingestion_address or not stream_key:
+        raise HTTPException(status_code=502, detail="YouTube did not return valid stream-ingestion details.")
+
+    await _ensure_capture_user(db, connection, event_id)
     connection.broadcast_id = broadcast["id"]
     connection.video_id = broadcast["id"]
     connection.watch_url = f"https://www.youtube.com/watch?v={broadcast['id']}"
+    connection.encrypted_ingestion_address = _fernet().encrypt(ingestion_address.encode()).decode()
+    connection.encrypted_stream_key = _fernet().encrypt(stream_key.encode()).decode()
+    connection.worker_desired_state = "running"
+    connection.worker_status = "starting"
+    connection.worker_error = None
     await db.commit()
-    ingestion = stream.get("cdn", {}).get("ingestionInfo", {})
-    return {
-        **_public_connection(connection),
-        "stream": {
-            "ingestion_address": ingestion.get("ingestionAddress"),
-            "stream_name": ingestion.get("streamName"),
-        },
-        "broadcast_status": broadcast.get("status", {}).get("lifeCycleStatus", "created"),
-    }
+    return _public_connection(connection)
+
+
+@router.post("/events/{event_id}/broadcast/stop")
+async def stop_broadcast(event_id: int, ctx: EventContext = ManageCtx, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(YouTubeLiveConnection).where(YouTubeLiveConnection.event_id == event_id))
+    connection = result.scalar_one_or_none()
+    if not connection:
+        return {"broadcast_status": "stopped"}
+    connection.worker_desired_state = "stopped"
+    connection.worker_status = "stopping" if connection.worker_status in ("starting", "live") else "stopped"
+    await db.commit()
+    return _public_connection(connection)
 
 
 @router.delete("/events/{event_id}/connection")
@@ -233,6 +285,13 @@ async def disconnect_youtube(event_id: int, ctx: EventContext = ManageCtx, db: A
     result = await db.execute(select(YouTubeLiveConnection).where(YouTubeLiveConnection.event_id == event_id))
     connection = result.scalar_one_or_none()
     if connection:
+        connection.worker_desired_state = "stopped"
+        await db.commit()
+        if connection.capture_user_id:
+            capture_user = await db.get(User, connection.capture_user_id)
+            if capture_user:
+                capture_user.soft_delete()
+                await db.commit()
         await db.delete(connection)
         await db.commit()
     return {"connected": False}

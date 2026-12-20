@@ -79,6 +79,25 @@ services:
       - traefik.http.services.backend.loadbalancer.server.port=8000
     restart: always
 
+  youtube-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.youtube-worker
+    env_file:
+      - .env.prod
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-auction}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env.prod}@db:5432/${POSTGRES_DB:-auction}
+      ENVIRONMENT: prod
+      YOUTUBE_CAPTURE_BASE_URL: https://${PUBLIC_DOMAIN}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+      frontend:
+        condition: service_started
+    restart: always
+
   frontend:
     build: 
       context: ./frontend

@@ -53,6 +53,24 @@ def create_access_token(subject: str, expires_delta: Optional[timedelta] = None)
         algorithm=settings.ALGORITHM,
     )
 
+def create_capture_token(subject: str, event_id: int, expires_delta: Optional[timedelta] = None) -> str:
+    """Mint a read-only JWT restricted to one event spectator surface."""
+    now = datetime.now(timezone.utc)
+    expire = now + (expires_delta or timedelta(hours=12))
+    return jwt.encode(
+        {"sub": subject, "exp": expire, "iat": now, "typ": "access", "capture_event_id": event_id, "scope": "youtube_capture"},
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
+
+
+def decode_token_claims(token: str) -> Optional[dict]:
+    """Return verified JWT claims, or None when the token is unusable."""
+    try:
+        return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+    except JWTError:
+        return None
+
 
 def decode_token(token: str) -> Optional[str]:
     """Return the subject, or None when the token is unusable.
@@ -60,9 +78,8 @@ def decode_token(token: str) -> Optional[str]:
     Also checks the token type, so a token minted for another purpose cannot be
     presented as an access token.
     """
-    try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-    except JWTError:
+    payload = decode_token_claims(token)
+    if not payload:
         return None
 
     if payload.get("typ") not in (None, "access"):

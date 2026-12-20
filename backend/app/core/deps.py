@@ -20,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import decode_token
+from app.core.security import decode_token, decode_token_claims
 from app.models.auction import AuctionEvent
 from app.models.user import ROLE_ADMIN, ROLE_PLAYER, User
 
@@ -117,6 +117,22 @@ class EventContext:
         return self.has(*AUCTION_OPERATORS)
 
 
+def event_roles_for_request(event_id: int, event: AuctionEvent, user: User, token: str) -> set[str]:
+    """Resolve normal event roles or enforce the one-event capture-token scope."""
+    claims = decode_token_claims(token) or {}
+    capture_event_id = claims.get("capture_event_id")
+    if capture_event_id is not None:
+        if claims.get("scope") != "youtube_capture":
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid broadcast capture token scope")
+        if str(capture_event_id) != str(event_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Broadcast capture token is restricted to another event",
+            )
+        return {EVENT_SPECTATOR}
+    return event_roles_for(event, user)
+
+
 def require_event_access(*allowed_roles: str):
     """Load the event in the path and assert the caller's role ON THAT EVENT.
 
@@ -130,6 +146,7 @@ def require_event_access(*allowed_roles: str):
     async def checker(
         event_id: int = Path(...),
         current_user: User = Depends(get_current_user),
+        token: str = Depends(oauth2_scheme),
         db: AsyncSession = Depends(get_db),
     ) -> EventContext:
         result = await db.execute(select(AuctionEvent).where(AuctionEvent.id == event_id))
@@ -137,7 +154,7 @@ def require_event_access(*allowed_roles: str):
         if not event:
             raise HTTPException(status_code=404, detail="Event not found")
 
-        roles = event_roles_for(event, current_user)
+        roles = event_roles_for_request(event_id, event, current_user, token)
         if allowed_roles and not any(r in roles for r in allowed_roles):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -165,8 +182,14 @@ async def authorize_event_socket(
     if not token:
         return None
 
+    claims = decode_token_claims(token)
     user_id = decode_token(token)
-    if not user_id:
+    if not claims or not user_id:
+        return None
+    capture_event_id = claims.get("capture_event_id")
+    if capture_event_id is not None and (
+        claims.get("scope") != "youtube_capture" or str(capture_event_id) != str(event_id)
+    ):
         return None
 
     result = await db.execute(

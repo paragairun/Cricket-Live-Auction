@@ -1,15 +1,25 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import AuctionDashboard from "@/components/AuctionDashboard";
 
 /**
- * Clean capture surface for OBS or other streaming encoders.
- *
- * This deliberately renders the same read-only dashboard as the spectator
- * page, including its synchronized presentation stage and presentation drawer.
- * It does not render the YouTube player, which would create a recursive
- * capture of the stream inside its own outgoing video.
+ * Dedicated server-capture surface. The short-lived token is delivered in the
+ * URL fragment so it is never sent to the web server or reverse-proxy logs.
  */
 export default function BroadcastOutputPage() {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const captureToken = fragment.get("capture_token");
+    if (captureToken) {
+      localStorage.setItem("token", captureToken);
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    setReady(true);
+  }, []);
+
+  if (!ready) return <main className="min-h-screen bg-slate-950" aria-label="Preparing broadcast" />;
   return <AuctionDashboard readOnly />;
 }

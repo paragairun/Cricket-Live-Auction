@@ -27,6 +27,25 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/backend
         run: pytest -q
 
+
+  youtube-worker-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate production Compose configuration
+        run: |
+          cat > .env.prod <<'EOF'
+          POSTGRES_USER=auction
+          POSTGRES_PASSWORD=ci-placeholder-password
+          POSTGRES_DB=auction
+          PUBLIC_DOMAIN=auction.example.com
+          TRAEFIK_ACME_EMAIL=ci@example.com
+          SECRET_KEY=ci-placeholder-signing-secret-which-is-long-enough
+          EOF
+          docker compose -f docker-compose.prod.yml --env-file .env.prod config --quiet
+      - name: Build managed YouTube worker image
+        run: docker build -f backend/Dockerfile.youtube-worker -t cricket-auction-youtube-worker:test backend
+
   frontend:
     runs-on: ubuntu-latest
     steps:

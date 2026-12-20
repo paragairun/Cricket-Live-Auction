@@ -438,20 +438,22 @@ See [LICENSE](LICENSE) for the project license.
 
 ## YouTube Live integration
 
-Event admins and organizers can connect a YouTube channel from the event's **YouTube Live** tab, create a broadcast, and copy its audience link for independent sharing. Spectators see the stream in a floating player on the spectator dashboard when a broadcast has been created. The app does not send WhatsApp, Telegram, or other messages.
+Event admins and organizers connect a YouTube channel from the event's **YouTube Live** section. After authorization, **Start auction broadcast** automatically captures the complete read-only spectator dashboard and sends it to YouTube. The capture includes the current auction screen and synchronized presentation states such as team introductions, Squad Overview, Sold Players, and No Bid. The platform manages Chromium and FFmpeg; organizers do not need OBS, a separate encoder, or manual RTMP configuration. The audience link is displayed for the organizer to share independently through WhatsApp, Telegram, or any other channel.
 
-### Google Cloud setup
+### One-time platform setup
 
 1. In Google Cloud Console, create an OAuth 2.0 Client ID of type **Web application**.
 2. Enable **YouTube Data API v3** for the same Google Cloud project.
 3. Add the exact value of `YOUTUBE_REDIRECT_URI` to the OAuth client's **Authorized redirect URIs**.
-4. Configure these backend environment variables:
+4. Configure these backend environment variables in `.env.prod`:
+   - `SITE_URL=https://auction.example.com` (the public frontend origin used after OAuth completes)
    - `YOUTUBE_CLIENT_ID`
    - `YOUTUBE_CLIENT_SECRET`
-   - `YOUTUBE_REDIRECT_URI` (for example, `https://auction.example.com/api/youtube/callback`)
+   - `YOUTUBE_REDIRECT_URI=https://auction.example.com/api/youtube/callback` (must exactly match the Google OAuth client's redirect URI)
    - `YOUTUBE_TOKEN_ENCRYPTION_KEY` (generate with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`)
-5. Keep the encryption key stable and backed up. Rotating or losing it makes previously stored YouTube refresh tokens unreadable. Never commit OAuth secrets or the encryption key.
+5. Keep the encryption key stable and backed up. It encrypts both YouTube refresh tokens and stream-ingestion credentials. Rotating or losing it makes stored credentials unreadable. Never commit OAuth secrets or the encryption key.
+6. Deploy with `docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d`. The production stack includes a dedicated `youtube-worker` service with Chromium and FFmpeg; it shares the database and signing/encryption configuration with the backend.
 
-The Google account must have a YouTube channel with live streaming enabled and be eligible to create live broadcasts. Broadcast visibility defaults to **Unlisted**, which is suitable for sharing the link directly. The organizer is shown the RTMP server and stream key after creating a broadcast; copy the key at that time because the app does not persist it.
+The Google account must have a YouTube channel with live streaming enabled and be eligible to create live broadcasts. Broadcast visibility defaults to **Unlisted**, suitable for sharing the link directly. OAuth credentials are configured once by the platform owner; each event organizer only authorizes the YouTube channel they want to use. The app stores stream-ingestion credentials encrypted and never displays the stream key in the organizer interface.
 
-The backend callback must be reachable over HTTPS in production, and the Google OAuth redirect URI must match it exactly. If YouTube is not configured, the rest of the auction app continues to work normally.
+The backend callback must be reachable over HTTPS in production, and the Google OAuth redirect URI must match it exactly. The capture browser uses `YOUTUBE_CAPTURE_BASE_URL`, set by the production Compose file to the public HTTPS origin. The rest of the auction app continues to work when YouTube is not configured.
