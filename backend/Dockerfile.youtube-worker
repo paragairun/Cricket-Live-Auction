@@ -10,6 +10,8 @@ COPY requirements.youtube-worker.txt .
 RUN pip install --no-cache-dir -r requirements.youtube-worker.txt
 
 COPY . .
+RUN useradd --create-home --uid 10001 worker && chown -R worker:worker /app
+USER worker
 
 ENV CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
 CMD ["python", "-m", "app.youtube_worker"]
