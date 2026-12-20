@@ -6,6 +6,7 @@ import api, { describeError } from "@/lib/api";
 import { derivePublishState, isDraftState } from "@/lib/eventStatus";
 import UserSearchInvite from "@/components/UserSearchInvite";
 import EventProfileEditor from "@/components/EventProfileEditor";
+import YouTubeLiveManager from "@/components/YouTubeLiveManager";
 import { formatInTimeZone, fromDateTimeLocalInTimeZone, toDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 /** A roster player plus their state in this event. New in 2.0.0. */
@@ -1283,7 +1284,7 @@ export default function OrganizerEventDetailPage() {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [bidSlabs, setBidSlabs] = useState<BidSlab[]>([]);
   const [categories, setCategories] = useState<PlayerCategory[]>([]);
-  const [tab, setTab] = useState<"players" | "teams" | "auctioneer" | "settings" | "bid-slabs" | "categories" | "profile">("players");
+  const [tab, setTab] = useState<"players" | "teams" | "auctioneer" | "settings" | "bid-slabs" | "categories" | "profile" | "youtube">("players");
   const [teamForm, setTeamForm] = useState<{ name: string; color: string; logoFile?: File | null }>({
     name: "",
     color: "#3B82F6",
@@ -1661,6 +1662,7 @@ export default function OrganizerEventDetailPage() {
     { key: "categories", label: "Categories", count: categories.length },
     { key: "settings", label: "Settings", count: 0 },
     { key: "profile", label: "Event Profile", count: 0 },
+    { key: "youtube", label: "YouTube Live", count: 0 },
   ] as const;
 
   return (
@@ -1842,6 +1844,8 @@ export default function OrganizerEventDetailPage() {
                 }}
               />
             )}
+
+            {tab === "youtube" && <YouTubeLiveManager eventId={eid} />}
 
             {/* Players tab */}
             {tab === "players" && (

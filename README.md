@@ -434,3 +434,24 @@ See [LICENSE](LICENSE) for the project license.
 **Cricket Live Auction · Padmajak Innovations**
 
 </div>
+
+
+## YouTube Live integration
+
+Event admins and organizers can connect a YouTube channel from the event's **YouTube Live** tab, create a broadcast, and copy its audience link for independent sharing. Spectators see the stream in a floating player on the spectator dashboard when a broadcast has been created. The app does not send WhatsApp, Telegram, or other messages.
+
+### Google Cloud setup
+
+1. In Google Cloud Console, create an OAuth 2.0 Client ID of type **Web application**.
+2. Enable **YouTube Data API v3** for the same Google Cloud project.
+3. Add the exact value of `YOUTUBE_REDIRECT_URI` to the OAuth client's **Authorized redirect URIs**.
+4. Configure these backend environment variables:
+   - `YOUTUBE_CLIENT_ID`
+   - `YOUTUBE_CLIENT_SECRET`
+   - `YOUTUBE_REDIRECT_URI` (for example, `https://auction.example.com/api/youtube/callback`)
+   - `YOUTUBE_TOKEN_ENCRYPTION_KEY` (generate with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`)
+5. Keep the encryption key stable and backed up. Rotating or losing it makes previously stored YouTube refresh tokens unreadable. Never commit OAuth secrets or the encryption key.
+
+The Google account must have a YouTube channel with live streaming enabled and be eligible to create live broadcasts. Broadcast visibility defaults to **Unlisted**, which is suitable for sharing the link directly. The organizer is shown the RTMP server and stream key after creating a broadcast; copy the key at that time because the app does not persist it.
+
+The backend callback must be reachable over HTTPS in production, and the Google OAuth redirect URI must match it exactly. If YouTube is not configured, the rest of the auction app continues to work normally.

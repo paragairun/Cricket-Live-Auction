@@ -23,7 +23,7 @@ from app.core.database import AsyncSessionLocal, ensure_schema
 from app.core.background import shutdown_background_tasks
 from app.services.auction_timer import timer
 from app.models import *  # noqa: F401,F403 - register all models
-from app.api import auth, admin, organizer, auction, events
+from app.api import auth, admin, organizer, auction, events, youtube
 from app.ws.manager import manager
 
 logging.basicConfig(
@@ -75,6 +75,7 @@ app.include_router(admin.router, prefix="/api")
 app.include_router(organizer.router, prefix="/api")
 app.include_router(auction.router, prefix="/api")
 app.include_router(events.router, prefix="/api")
+app.include_router(youtube.router, prefix="/api")
 
 # Serve uploaded files
 os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
