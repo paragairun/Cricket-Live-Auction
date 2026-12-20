@@ -133,7 +133,7 @@ async def _stream_event(event_id: int) -> None:
                 process.stdin.write(jpeg)
                 await process.stdin.drain()
                 frame += 1
-                if frame == 5:
+                if frame == FPS * 5 and process.returncode is None:
                     await _set_status(event_id, "live")
                 delay = (1 / FPS) - (time.monotonic() - started)
                 if delay > 0:
