@@ -3,7 +3,7 @@ FROM python:3.12-slim
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg chromium fonts-liberation libpq-dev gcc \
+    ffmpeg chromium fonts-liberation libpq-dev gcc passwd \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.youtube-worker.txt .
