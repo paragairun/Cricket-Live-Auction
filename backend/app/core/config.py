@@ -35,6 +35,13 @@ class Settings(BaseSettings):
     # Site URL for email links (no trailing slash)
     SITE_URL: str = "http://localhost"
 
+    # ── YouTube Live OAuth (optional) ────────────────────────────────────────
+    YOUTUBE_CLIENT_ID: Optional[str] = None
+    YOUTUBE_CLIENT_SECRET: Optional[str] = None
+    YOUTUBE_REDIRECT_URI: Optional[str] = None
+    # Fernet key; generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    YOUTUBE_TOKEN_ENCRYPTION_KEY: Optional[str] = None
+
     # Comma-separated list of allowed browser origins, e.g.
     #   CORS_ORIGINS=https://auction.example.com,https://www.auction.example.com
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost"

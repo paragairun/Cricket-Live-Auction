@@ -1,6 +1,7 @@
 from app.models.user import User
 from app.models.auth_token import AuthToken
 from app.models.app_setting import AppSetting
+from app.models.youtube import YouTubeLiveConnection
 from app.models.auction_command import AuctionCommand
 from app.models.auction import (
     AuctionAuditLog,
@@ -24,6 +25,7 @@ __all__ = [
     "User",
     "AuthToken",
     "AppSetting",
+    "YouTubeLiveConnection",
     "AuctionCommand",
     "Player",
     "AuctionEvent",
