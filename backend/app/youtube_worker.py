@@ -71,6 +71,7 @@ async def _stream_event(event_id: int) -> None:
     try:
         state = await _snapshot(event_id)
         if not state or state["desired"] != "running":
+            await _set_status(event_id, "stopped")
             return
         if not state["capture_user_id"] or not state["ingestion_address"] or not state["stream_key"]:
             raise RuntimeError("Broadcast is missing its capture identity or YouTube ingest details")
@@ -78,7 +79,7 @@ async def _stream_event(event_id: int) -> None:
         capture_base = (settings.YOUTUBE_CAPTURE_BASE_URL or settings.SITE_URL).rstrip("/")
         if settings.ENVIRONMENT == "prod" and not capture_base.startswith("https://"):
             raise RuntimeError("YOUTUBE_CAPTURE_BASE_URL must use HTTPS in production")
-        token = create_capture_token(str(state["capture_user_id"]), event_id, timedelta(hours=12))
+        token = create_capture_token(str(state["capture_user_id"]), event_id, timedelta(hours=24))
         capture_url = f"{capture_base}/auction/{event_id}/broadcast#capture_token={token}"
         ingest_url = f"{state['ingestion_address'].rstrip('/')}/{state['stream_key']}"
         await _set_status(event_id, "starting")
@@ -96,6 +97,10 @@ async def _stream_event(event_id: int) -> None:
             page = await context.new_page()
             await page.goto(capture_url, wait_until="domcontentloaded", timeout=120_000)
             await page.wait_for_timeout(8_000)
+            latest = await _snapshot(event_id)
+            if not latest or latest["desired"] != "running":
+                stopped = True
+                return
 
             command = [
                 "ffmpeg", "-hide_banner", "-loglevel", "error",
@@ -135,8 +140,8 @@ async def _stream_event(event_id: int) -> None:
         stopped = True
         raise
     except Exception as exc:
-        logger.exception("Broadcast capture failed for event %s", event_id)
-        await _set_status(event_id, "error", str(exc)[:500], desired="stopped")
+        logger.error("Broadcast capture failed for event %s (error type: %s)", event_id, type(exc).__name__)
+        await _set_status(event_id, "error", "Broadcast capture failed. Check worker health and the YouTube connection.", desired="stopped")
     finally:
         if process and process.returncode is None:
             try:
@@ -171,6 +176,16 @@ async def main() -> None:
                     )
                 )
                 requested = set(result.scalars().all())
+            async with AsyncSessionLocal() as db:
+                stale = await db.execute(
+                    select(YouTubeLiveConnection).where(
+                        YouTubeLiveConnection.worker_desired_state == "stopped",
+                        YouTubeLiveConnection.worker_status == "stopping",
+                    )
+                )
+                for row in stale.scalars().all():
+                    row.worker_status = "stopped"
+                await db.commit()
             for event_id in requested:
                 task = tasks.get(event_id)
                 if task is None or task.done():
