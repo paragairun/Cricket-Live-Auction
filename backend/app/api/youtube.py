@@ -237,7 +237,7 @@ async def create_broadcast(event_id: int, payload: BroadcastCreate, ctx: EventCo
 
     token = await _access_token(connection)
     broadcast = await _youtube_request("POST", "liveBroadcasts", token, params={"part": "snippet,status,contentDetails"}, json_body={
-        "snippet": {"title": payload.title, "description": payload.description, "scheduledStartTime": datetime.now(timezone.utc).isoformat()},
+        "snippet": {"title": payload.title, "description": payload.description, "scheduledStartTime": (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()},
         "status": {"privacyStatus": payload.privacy_status, "selfDeclaredMadeForKids": False},
         "contentDetails": {"enableAutoStart": True, "enableAutoStop": True, "enableDvr": True, "recordFromStart": True},
     })
