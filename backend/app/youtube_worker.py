@@ -68,6 +68,9 @@ async def _stream_event(event_id: int) -> None:
     process = None
     browser = None
     stopped = False
+    token = None
+    stream_key = None
+    ingest_url = None
     try:
         state = await _snapshot(event_id)
         if not state or state["desired"] != "running":
@@ -140,8 +143,13 @@ async def _stream_event(event_id: int) -> None:
         stopped = True
         raise
     except Exception as exc:
-        logger.error("Broadcast capture failed for event %s (error type: %s)", event_id, type(exc).__name__)
-        await _set_status(event_id, "error", "Broadcast capture failed. Check worker health and the YouTube connection.", desired="stopped")
+        safe_message = str(exc)
+        for secret in (token, stream_key, ingest_url):
+            if secret:
+                safe_message = safe_message.replace(secret, "[redacted]")
+        safe_message = safe_message[:500] or type(exc).__name__
+        logger.error("Broadcast capture failed for event %s: %s", event_id, safe_message)
+        await _set_status(event_id, "error", safe_message, desired="stopped")
     finally:
         if process and process.returncode is None:
             try:
