@@ -143,7 +143,7 @@ async def youtube_callback(code: str = Query(...), state: str = Query(...), erro
         raise HTTPException(status_code=400, detail="YouTube authorization state is invalid or expired.")
     event = await db.get(AuctionEvent, event_id)
     user = await db.get(User, user_id)
-    if not event or event.deleted_at is not None or not user or not any(r in event_roles_for(event, user) for r in (EVENT_ADMIN, EVENT_ORGANIZER)):
+    if not event or event.deleted_at is not None or not user or not user.is_active or user.deleted_at is not None or not any(r in event_roles_for(event, user) for r in (EVENT_ADMIN, EVENT_ORGANIZER)):
         raise HTTPException(status_code=403, detail="You no longer have permission to connect YouTube for this event.")
     async with httpx.AsyncClient(timeout=20) as client:
         token_response = await client.post(GOOGLE_TOKEN, data={
@@ -203,7 +203,7 @@ async def create_broadcast(event_id: int, payload: BroadcastCreate, ctx: EventCo
         raise HTTPException(status_code=409, detail="Connect a YouTube channel before creating a live broadcast.")
     token = await _access_token(connection)
     broadcast = await _youtube_request("POST", "liveBroadcasts", token, params={"part": "snippet,status,contentDetails"}, json_body={
-        "snippet": {"title": payload.title, "description": payload.description, "scheduledStartTime": datetime.now(timezone.utc).isoformat()},
+        "snippet": {"title": payload.title, "description": payload.description, "scheduledStartTime": (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()},
         "status": {"privacyStatus": payload.privacy_status, "selfDeclaredMadeForKids": False},
         "contentDetails": {"enableAutoStart": True, "enableAutoStop": True, "enableDvr": True, "recordFromStart": True},
     })
