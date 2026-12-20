@@ -184,7 +184,9 @@ async def main() -> None:
                     )
                 )
                 for row in stale.scalars().all():
-                    row.worker_status = "stopped"
+                    task = tasks.get(row.event_id)
+                    if task is None or task.done():
+                        row.worker_status = "stopped"
                 await db.commit()
             for event_id in requested:
                 task = tasks.get(event_id)
