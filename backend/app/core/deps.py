@@ -117,6 +117,20 @@ class EventContext:
         return self.has(*AUCTION_OPERATORS)
 
 
+def event_roles_for_request(event_id: int, event: AuctionEvent, user: User, token: str) -> set[str]:
+    """Resolve normal event roles or enforce the one-event capture-token scope."""
+    claims = decode_token_claims(token) or {}
+    capture_event_id = claims.get("capture_event_id")
+    if capture_event_id is not None:
+        if str(capture_event_id) != str(event_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Broadcast capture token is restricted to another event",
+            )
+        return {EVENT_SPECTATOR}
+    return event_roles_for(event, user)
+
+
 def require_event_access(*allowed_roles: str):
     """Load the event in the path and assert the caller's role ON THAT EVENT.
 
@@ -138,14 +152,7 @@ def require_event_access(*allowed_roles: str):
         if not event:
             raise HTTPException(status_code=404, detail="Event not found")
 
-        claims = decode_token_claims(token) or {}
-        capture_event_id = claims.get("capture_event_id")
-        if capture_event_id is not None:
-            if str(capture_event_id) != str(event_id):
-                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Broadcast capture token is restricted to another event")
-            roles = {EVENT_SPECTATOR}
-        else:
-            roles = event_roles_for(event, current_user)
+        roles = event_roles_for_request(event_id, event, current_user, token)
         if allowed_roles and not any(r in roles for r in allowed_roles):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
