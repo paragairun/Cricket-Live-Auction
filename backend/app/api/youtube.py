@@ -228,7 +228,7 @@ async def _ensure_capture_user(db: AsyncSession, connection: YouTubeLiveConnecti
 
 @router.post("/events/{event_id}/broadcast")
 async def create_broadcast(event_id: int, payload: BroadcastCreate, ctx: EventContext = ManageCtx, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(YouTubeLiveConnection).where(YouTubeLiveConnection.event_id == event_id))
+    result = await db.execute(select(YouTubeLiveConnection).where(YouTubeLiveConnection.event_id == event_id).with_for_update())
     connection = result.scalar_one_or_none()
     if not connection:
         raise HTTPException(status_code=409, detail="Connect a YouTube channel before creating a live broadcast.")
