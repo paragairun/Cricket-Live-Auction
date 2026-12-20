@@ -6,8 +6,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg chromium fonts-liberation libpq-dev gcc \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt 'playwright>=1.48.0,<2.0.0'
+COPY requirements.youtube-worker.txt .
+RUN pip install --no-cache-dir -r requirements.youtube-worker.txt
 
 COPY . .
 
