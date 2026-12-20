@@ -446,9 +446,10 @@ Event admins and organizers connect a YouTube channel from the event's **YouTube
 2. Enable **YouTube Data API v3** for the same Google Cloud project.
 3. Add the exact value of `YOUTUBE_REDIRECT_URI` to the OAuth client's **Authorized redirect URIs**.
 4. Configure these backend environment variables in `.env.prod`:
+   - `SITE_URL=https://auction.example.com` (the public frontend origin used after OAuth completes)
    - `YOUTUBE_CLIENT_ID`
    - `YOUTUBE_CLIENT_SECRET`
-   - `YOUTUBE_REDIRECT_URI` (for example, `https://auction.example.com/api/youtube/callback`)
+   - `YOUTUBE_REDIRECT_URI=https://auction.example.com/api/youtube/callback` (must exactly match the Google OAuth client's redirect URI)
    - `YOUTUBE_TOKEN_ENCRYPTION_KEY` (generate with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`)
 5. Keep the encryption key stable and backed up. It encrypts both YouTube refresh tokens and stream-ingestion credentials. Rotating or losing it makes stored credentials unreadable. Never commit OAuth secrets or the encryption key.
 6. Deploy with `docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d`. The production stack includes a dedicated `youtube-worker` service with Chromium and FFmpeg; it shares the database and signing/encryption configuration with the backend.
