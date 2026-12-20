@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     YOUTUBE_REDIRECT_URI: Optional[str] = None
     # Fernet key; generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
     YOUTUBE_TOKEN_ENCRYPTION_KEY: Optional[str] = None
+    # Public application origin reachable by the isolated capture browser.
+    YOUTUBE_CAPTURE_BASE_URL: Optional[str] = None
 
     # Comma-separated list of allowed browser origins, e.g.
     #   CORS_ORIGINS=https://auction.example.com,https://www.auction.example.com
