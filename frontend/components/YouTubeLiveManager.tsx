@@ -67,6 +67,19 @@ export default function YouTubeLiveManager({ eventId }: Props) {
             <div><p className="text-xs uppercase tracking-wider text-green-300">Connected channel</p><p className="mt-1 font-semibold text-white">{status.channel_title}</p></div>
             <button type="button" disabled={busy} onClick={disconnect} className="rounded-lg border border-gray-700 px-3 py-2 text-xs text-gray-300 hover:border-red-500 hover:text-red-300">Disconnect</button>
           </div>
+          <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4">
+            <p className="font-semibold text-sky-200">Full spectator dashboard broadcast</p>
+            <p className="mt-1 text-sm text-gray-300">Open the dedicated capture view to send the complete spectator dashboard to YouTube, including Squad Overview, the intro and team presentation, Sold Players, No Bid, and the live auction screen.</p>
+            <a
+              href={`/auction/${eventId}/broadcast`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex rounded-lg bg-sky-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-sky-400"
+            >
+              Open broadcast view
+            </a>
+            <p className="mt-2 text-xs text-gray-400">Sign in to the auction app in this browser first. In OBS, use Window Capture to capture this browser window (not Browser Source). Keep the window open and signed in while streaming. The capture view mirrors the spectator presentation and intentionally hides the YouTube player to prevent feedback.</p>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm text-gray-300 sm:col-span-2">Broadcast title<input value={title} onChange={e => setTitle(e.target.value)} maxLength={100} placeholder="e.g. Mumbai Premier League Auction" className="input mt-1 w-full" /></label>
             <label className="text-sm text-gray-300 sm:col-span-2">Description<textarea value={description} onChange={e => setDescription(e.target.value)} maxLength={5000} rows={3} className="input mt-1 w-full" /></label>
