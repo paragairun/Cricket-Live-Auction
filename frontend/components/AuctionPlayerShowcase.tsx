@@ -31,13 +31,13 @@ export default function AuctionPlayerShowcase({
           <img src={photo} alt={name} className="w-full h-full object-cover object-top" />
         )}
       </div>
-      <div className="px-3.5 pt-2 pb-1.5 flex items-end gap-3 border-b border-neutral-300">
+      <div className="px-3.5 pt-2 pb-1.5 flex items-center gap-3 border-b border-neutral-300">
         <div className="shrink-0 flex flex-col items-center gap-0.5 pb-0.5">
           <span className="bg-[#f59e0b] text-white text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full">{category || "EMERALD"}</span>
           <span className="text-[10px] font-bold text-neutral-600">{sold ? "SOLD" : playerId ? `#${playerId}` : "PLAYER"}</span>
         </div>
-        <div className="min-w-0 flex-1 h-10 flex items-center">
-          <h2 className="w-full font-black uppercase tracking-tight text-[#111111] leading-none truncate">{name}</h2>
+        <div className="min-w-0 flex-1 min-h-12 flex items-center">
+          <h2 className="w-full font-black uppercase text-[clamp(1.25rem,3vw,2.25rem)] tracking-[0.08em] text-[#111111] leading-[1.05] truncate">{name}</h2>
         </div>
       </div>
       <div className="grid grid-cols-4 px-3.5 py-2 text-center bg-[#f4f4f2]">
