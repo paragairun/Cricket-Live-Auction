@@ -1713,12 +1713,6 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               }
         }
       >
-        {/* Diagonal crimson divider line */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none hidden lg:block absolute top-0 bottom-0 left-[44%] w-1 bg-[#9e0b05]/80 -skew-x-[10deg]"
-        />
-
         <div className="relative z-10 mx-auto h-full w-full max-w-[1920px] grid grid-cols-1 lg:grid-cols-12 gap-2.5 px-5 py-3">
           {/* Shared player showcase used by the auctioneer and spectator screens. */}
           <div className="lg:col-span-6 min-h-0 flex flex-col justify-center">
