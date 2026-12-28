@@ -1896,10 +1896,10 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             ) : (
               <div className="flex flex-1 min-h-0 flex-col justify-center py-2">
                 {/* Two-tier banner: Gold BID FOR / SOLD FOR + Black TEAM NAME / BIDDING TEAM / WINNING TEAM */}
-                <div className="w-full shadow-2xl overflow-hidden">
+                <div className="ml-auto w-[88%] shadow-2xl overflow-hidden">
                   {/* Upper tier: Mustard/Gold (#B8860B) */}
                   <div className="relative bg-[#b8860b] px-4 py-2.5 text-white">
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-white/90">
+                    <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-white/90">
                       {isPlayerSold ? "SOLD FOR" : "BID FOR"}
                     </div>
 
@@ -1910,11 +1910,11 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                           : { value: "XX", unit: "" };
                         return (
                           <>
-                            <span className="text-3xl sm:text-5xl font-black tracking-tight tabular-nums leading-none">
+                            <span className="text-4xl sm:text-6xl font-black tracking-tight tabular-nums leading-none">
                               {formattedPrice.value}
                             </span>
                             {formattedPrice.unit && (
-                              <span className="text-sm sm:text-lg font-extrabold uppercase tracking-wide">
+                              <span className="text-base sm:text-xl font-extrabold uppercase tracking-wide">
                                 {formattedPrice.unit}
                               </span>
                             )}
@@ -1950,10 +1950,10 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="text-lg sm:text-2xl font-black uppercase tracking-tight text-white truncate leading-tight">
+                      <div className="text-xl sm:text-3xl font-black uppercase tracking-tight text-white truncate leading-tight">
                         {leadingTeam ? leadingTeam.name : "TEAM NAME"}
                       </div>
-                      <div className="border-t border-[#333333] mt-1 pt-0.5 text-[9px] font-semibold uppercase tracking-wider text-white/75">
+                      <div className="border-t border-[#333333] mt-1 pt-0.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-white/75">
                         {isPlayerSold ? "WINNING TEAM" : "BIDDING TEAM"}
                       </div>
                     </div>
