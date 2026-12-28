@@ -1,5 +1,7 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
+
 interface AuctionPlayerShowcaseProps {
   name: string;
   photo?: string | null;
@@ -23,6 +25,29 @@ export default function AuctionPlayerShowcase({
   fieldingRating,
   sold = false,
 }: AuctionPlayerShowcaseProps) {
+  const nameContainerRef = useRef<HTMLDivElement>(null);
+  const nameHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  useLayoutEffect(() => {
+    const container = nameContainerRef.current;
+    const heading = nameHeadingRef.current;
+    if (!container || !heading) return;
+
+    const fitName = () => {
+      heading.style.fontSize = "36px";
+      const availableWidth = container.clientWidth;
+      const naturalWidth = heading.scrollWidth;
+      if (!availableWidth || !naturalWidth) return;
+      const fittedSize = Math.max(12, Math.min(36, 36 * (availableWidth / naturalWidth)));
+      heading.style.fontSize = `${fittedSize}px`;
+    };
+
+    fitName();
+    const observer = new ResizeObserver(fitName);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [name]);
+
   return (
     <div className="bg-[#f4f4f2] text-[#111111] shadow-2xl overflow-hidden flex flex-col max-h-full w-full max-w-[460px] mx-auto lg:mx-0">
       <div className="relative flex-1 min-h-0 bg-[#dcdcd8] overflow-hidden">
@@ -36,8 +61,8 @@ export default function AuctionPlayerShowcase({
           <span className="bg-[#f59e0b] text-white text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full">{category || "EMERALD"}</span>
           <span className="text-[10px] font-bold text-neutral-600">{sold ? "SOLD" : playerId ? `#${playerId}` : "PLAYER"}</span>
         </div>
-        <div className="min-w-0 flex-1 min-h-12 flex items-center">
-          <h2 className="w-full font-black uppercase text-[clamp(1.25rem,3vw,2.25rem)] tracking-[0.08em] text-[#111111] leading-[1.05] truncate">{name}</h2>
+        <div ref={nameContainerRef} className="min-w-0 flex-1 min-h-12 flex items-center overflow-hidden">
+          <h2 ref={nameHeadingRef} className="w-full whitespace-nowrap font-black uppercase tracking-[0.08em] text-[#111111] leading-[1.05]">{name}</h2>
         </div>
       </div>
       <div className="grid grid-cols-4 px-3.5 py-2 text-center bg-[#f4f4f2]">
