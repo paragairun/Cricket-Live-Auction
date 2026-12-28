@@ -1217,6 +1217,30 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     ? store.teams.find((t) => t.id === displayActiveAP.current_bid_team_id)
     : undefined;
 
+  const biddingTeamNameContainerRef = useRef<HTMLDivElement>(null);
+  const biddingTeamNameRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = biddingTeamNameContainerRef.current;
+    const nameElement = biddingTeamNameRef.current;
+    if (!container || !nameElement) return;
+
+    const fitTeamName = () => {
+      nameElement.style.fontSize = "30px";
+      const availableWidth = container.clientWidth;
+      const naturalWidth = nameElement.scrollWidth;
+      if (!availableWidth || !naturalWidth) return;
+
+      const fittedSize = Math.max(8, 30 * (availableWidth / naturalWidth));
+      nameElement.style.fontSize = `${fittedSize}px`;
+    };
+
+    fitTeamName();
+    const observer = new ResizeObserver(fitTeamName);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [leadingTeam?.name]);
+
   const filteredPending =
     selectedCategoryFilter === "all"
       ? pendingPlayers
@@ -1949,8 +1973,12 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                       )}
                     </div>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xl sm:text-3xl font-black uppercase tracking-tight text-white truncate leading-tight">
+                    <div ref={biddingTeamNameContainerRef} className="min-w-0 flex-1 overflow-hidden">
+                      <div
+                        ref={biddingTeamNameRef}
+                        className="w-full whitespace-nowrap font-black uppercase tracking-tight text-white leading-tight"
+                        style={{ fontSize: "30px" }}
+                      >
                         {leadingTeam ? leadingTeam.name : "TEAM NAME"}
                       </div>
                       <div className="border-t border-[#333333] mt-1 pt-0.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-white/75">
