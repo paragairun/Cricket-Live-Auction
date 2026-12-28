@@ -1896,7 +1896,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
             ) : (
               <div className="flex flex-1 min-h-0 flex-col justify-center py-2">
                 {/* Two-tier banner: Gold BID FOR / SOLD FOR + Black TEAM NAME / BIDDING TEAM / WINNING TEAM */}
-                <div className="ml-auto w-[88%] shadow-2xl overflow-hidden">
+                <div className="ml-auto w-[81%] shadow-2xl overflow-hidden">
                   {/* Upper tier: Mustard/Gold (#B8860B) */}
                   <div className="relative bg-[#b8860b] px-4 py-2.5 text-white">
                     <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-white/90">
