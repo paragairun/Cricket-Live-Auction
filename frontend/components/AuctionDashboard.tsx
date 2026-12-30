@@ -17,6 +17,20 @@ import TeamIntroductionCeremony from "@/components/TeamIntroductionCeremony";
 import AuctionPlayerShowcase from "@/components/AuctionPlayerShowcase";
 import { createTeamIntroAudioController, type TeamIntroAudioController } from "@/components/teamIntroductionAudio";
 
+function formatIndianBidInput(value: string | number): string {
+  const digits = String(value).split("").filter((char) => char >= "0" && char <= "9").join("");
+  if (digits.length <= 3) return digits;
+
+  const groups: string[] = [];
+  let remaining = digits.slice(0, -3);
+  while (remaining.length > 2) {
+    groups.unshift(remaining.slice(-2));
+    remaining = remaining.slice(0, -2);
+  }
+  groups.unshift(remaining);
+  return `${groups.join(",")},${digits.slice(-3)}`;
+}
+
 interface PlayerDetail {
   player_id: number;
   name: string;
@@ -123,6 +137,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   };
   const [showEditBidModal, setShowEditBidModal] = useState(false);
   const [editBidInput, setEditBidInput] = useState("");
+  const editBidInputRef = useRef<HTMLInputElement>(null);
   const [activeDrawerTab, setLocalActiveDrawerTab] = useState<
     "none" | "sold" | "unsold" | "available" | "teams" | "squads"
   >("none");
@@ -897,7 +912,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
     if (!displayActiveAP) return;
     const isOpening = !displayActiveAP.current_bid_team_id;
     setEditBidInput(
-      String(
+      formatIndianBidInput(
         isOpening ? getEffectiveBasePrice(displayActiveAP) : displayActiveAP.current_bid
       )
     );
@@ -905,7 +920,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
   };
 
   const handleSaveEditBid = async () => {
-    const val = parseInt(editBidInput, 10);
+    const val = parseInt(editBidInput.replace(/,/g, ""), 10);
     if (isNaN(val) || val < 0) {
       alert("Enter a valid positive amount");
       return;
@@ -2506,9 +2521,29 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               </strong>
             </p>
             <input
-              type="number"
+              ref={editBidInputRef}
+              type="text"
+              inputMode="numeric"
               value={editBidInput}
-              onChange={(e) => setEditBidInput(e.target.value)}
+              onChange={(e) => {
+                const rawValue = e.target.value;
+                const cursor = e.target.selectionStart ?? rawValue.length;
+                const digitsBeforeCursor = rawValue.slice(0, cursor).replace(/\D/g, "").length;
+                const formattedValue = formatIndianBidInput(rawValue);
+                setEditBidInput(formattedValue);
+
+                requestAnimationFrame(() => {
+                  const input = editBidInputRef.current;
+                  if (!input) return;
+                  let nextCursor = 0;
+                  let digitsSeen = 0;
+                  while (nextCursor < formattedValue.length && digitsSeen < digitsBeforeCursor) {
+                    if (/\d/.test(formattedValue[nextCursor])) digitsSeen += 1;
+                    nextCursor += 1;
+                  }
+                  input.setSelectionRange(nextCursor, nextCursor);
+                });
+              }}
               className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-lg font-black text-white mb-4 focus:outline-none focus:border-amber-400"
             />
             <div className="flex justify-end gap-2">
