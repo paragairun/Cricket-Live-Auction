@@ -21,7 +21,7 @@ function formatIndianBidInput(value: string | number): string {
   const digits = String(value).split("").filter((char) => char >= "0" && char <= "9").join("");
   if (digits.length <= 3) return digits;
 
-  const groups = [];
+  const groups: string[] = [];
   let remaining = digits.slice(0, -3);
   while (remaining.length > 2) {
     groups.unshift(remaining.slice(-2));
