@@ -18,7 +18,7 @@ import AuctionPlayerShowcase from "@/components/AuctionPlayerShowcase";
 import { createTeamIntroAudioController, type TeamIntroAudioController } from "@/components/teamIntroductionAudio";
 
 function formatIndianBidInput(value: string | number): string {
-  const digits = String(value).replace(/\\D/g, "");
+  const digits = String(value).replace(/\D/g, "");
   if (digits.length <= 3) return digits;
   const lastThree = digits.slice(-3);
   const preceding = digits.slice(0, -3).replace(/\\B(?=(\\d{2})+(?!\\d))/g, ",");
@@ -2522,7 +2522,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
               onChange={(e) => {
                 const rawValue = e.target.value;
                 const cursor = e.target.selectionStart ?? rawValue.length;
-                const digitsBeforeCursor = rawValue.slice(0, cursor).replace(/\\D/g, "").length;
+                const digitsBeforeCursor = rawValue.slice(0, cursor).replace(/\D/g, "").length;
                 const formattedValue = formatIndianBidInput(rawValue);
                 setEditBidInput(formattedValue);
 
@@ -2532,7 +2532,7 @@ export default function AuctionDashboard({ readOnly = false }: { readOnly?: bool
                   let nextCursor = 0;
                   let digitsSeen = 0;
                   while (nextCursor < formattedValue.length && digitsSeen < digitsBeforeCursor) {
-                    if (/\\d/.test(formattedValue[nextCursor])) digitsSeen += 1;
+                    if (/\d/.test(formattedValue[nextCursor])) digitsSeen += 1;
                     nextCursor += 1;
                   }
                   input.setSelectionRange(nextCursor, nextCursor);
