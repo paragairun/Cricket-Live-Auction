@@ -18,11 +18,17 @@ import AuctionPlayerShowcase from "@/components/AuctionPlayerShowcase";
 import { createTeamIntroAudioController, type TeamIntroAudioController } from "@/components/teamIntroductionAudio";
 
 function formatIndianBidInput(value: string | number): string {
-  const digits = String(value).replace(/\D/g, "");
+  const digits = String(value).split("").filter((char) => char >= "0" && char <= "9").join("");
   if (digits.length <= 3) return digits;
-  const lastThree = digits.slice(-3);
-  const preceding = digits.slice(0, -3).replace(/\\B(?=(\\d{2})+(?!\\d))/g, ",");
-  return `${preceding},${lastThree}`;
+
+  const groups = [];
+  let remaining = digits.slice(0, -3);
+  while (remaining.length > 2) {
+    groups.unshift(remaining.slice(-2));
+    remaining = remaining.slice(0, -2);
+  }
+  groups.unshift(remaining);
+  return `${groups.join(",")},${digits.slice(-3)}`;
 }
 
 interface PlayerDetail {
